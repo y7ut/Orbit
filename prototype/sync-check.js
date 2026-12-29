@@ -1,0 +1,21 @@
+async page=>{
+ const click=id=>page.locator('#'+id).click()
+ await click('back');await click('scan')
+ const button=page.locator('#update')
+ if(await button.innerText()!=='同步曲库')throw Error('sync label')
+ await button.click()
+ await page.waitForFunction(()=>syncPercent>=25 && syncPercent<80)
+ if(!await button.locator('b').isVisible())throw Error('no progress')
+ await click('close')
+ await page.locator('#wallSync').waitFor()
+ await page.waitForFunction(()=>updated&&!updating)
+ if(await page.locator('#wallSync').count())throw Error('stale wall meter')
+ await click('back');await click('scan')
+ if(!(await button.innerText()).includes('已同步'))throw Error('completion')
+ await click('close');await page.selectOption('#size','0')
+ await click('back');await click('scan');await click('update');await click('close')
+ await page.locator('#blank i').waitFor()
+ await page.waitForFunction(()=>!updating)
+ if(!(await page.locator('#blank').innerText()).includes('更新曲库'))throw Error('empty state')
+ return 'PASS settings, wall and empty library sync progress and completion'
+}

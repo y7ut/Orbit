@@ -1,0 +1,14 @@
+prototype/prototype.html PASS Orbit · Beta 0.6.3 · SNOWSKY DISC
+playback PASS automatic wrap, double tap, artist boundary, order, reload, session volume, roam preferences and focus, repeat and shuffle
+seek PASS paused direct seek, held reverse, quarter turns, jitter and no-op release
+highlight PASS multi-row mask, pause, seek, rewind, final line and long text
+rotation PASS player to lyrics by physical swipe in all four orientations
+prototype PASS settings, cache, volume, refresh, brake, album, zero albums
+artists PASS artists, four covers, hold ignored, detail, both exits, power
+manual PASS three drift speeds, manual controls across pause/play, lyrics and roam settings
+roam PASS immediate drift, album playback, resume, hold for list, tap to play, player, menu tap and pull, classic, artist
+selection PASS playing, paused, new track and clean lyric prompts
+text PASS delayed album, center only, focus change, lyric and reset
+wall PASS single, two, 49, radial swipe, tangent, counter fade, long press
+wifi PASS match, back, new track, reuse Wi-Fi
+sync PASS settings, wall and empty library sync progress and completion
