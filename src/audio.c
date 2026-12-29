@@ -33,23 +33,6 @@ static int occupied(void) {
   fclose(f);
   return strncmp(line, "closed", 6) != 0;
 }
-int max_volume = 20;
-void system_volume(void) {
-  FILE *f = popen("sqlite3 -readonly /usr/data/fiio/db/sysconfig.db 'SELECT "
-                  "VOLUME,MAX_VOL,MUTE FROM SYSCONFIG LIMIT 1'",
-                  "r");
-  int v, m, mute;
-  if (f) {
-    if (fscanf(f, "%d|%d|%d", &v, &m, &mute) == 3 && m > 0 && m <= 120 &&
-        v >= 0) {
-      max_volume = m;
-      volume = mute ? 0 : v > m ? m : v;
-    }
-    pclose(f);
-  }
-  fprintf(stderr, "initial volume=%d/%d silent=%d\n", (int)volume, max_volume,
-          silent);
-}
 static pthread_t warmer;
 static int warming, preferred;
 static atomic_int ready;

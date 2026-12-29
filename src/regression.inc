@@ -2,7 +2,7 @@
 static void save_frame(const char *name) {
   render();
   char path[100];
-  snprintf(path, sizeof path, "orbit063-%s.raw", name);
+  snprintf(path, sizeof path, "orbit064-%s.raw", name);
   FILE *f = fopen(path, "wb");
   if (f) {
     fwrite(screen, sizeof screen, 1, f);
@@ -356,6 +356,8 @@ static int regression(int hardware) {
   CHECK(volume == clamp(original_volume - 1, 0, max_volume))
   swipe(275, 140, 275, 140);
   CHECK(volume == clamp(original_volume ? original_volume : 1, 0, max_volume))
+  volume_key(DISC_HW_KEY_VOLUME_DOWN);
+  CHECK(!volume && !volume_pending && volume_until == now + 1100)
   volume = original_volume;
   swipe(180, 194, 180, 194);
   CHECK(page == CACHE)
@@ -443,6 +445,19 @@ static int regression(int hardware) {
   status = STOPPED;
   opening = 0;
   fprintf(stderr, "Cover-only opening and failure feedback PASS\n");
+  int original_max = max_volume;
+  max_volume = 100;
+  volume = 42;
+  volume_key(DISC_HW_KEY_VOLUME_UP);
+  CHECK(volume == 43 && !volume_pending)
+  save_frame("volume");
+  CHECK(screen[180*360+215] != screen[180*360+145])
+  now += 1100;
+  CHECK(now >= volume_until)
+  volume_until = 0;
+  volume = original_volume;
+  max_volume = original_max;
+  fprintf(stderr, "Volume overlay and shared input PASS\n");
   controls = 1;
   save_frame("cover");
   touch(180, 281, 1);

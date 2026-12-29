@@ -12,6 +12,7 @@ void chevron(int x, int y, int alpha);
 void cover(int album, int x, int y, int size, float angle, int alpha,
            int radius);
 void pill(int x, int y, int w, int h, int r, Color color, int alpha);
+void volume_overlay(int value, int limit);
 void dial(float fraction);
 void transport(int playing, int pressed);
 void capsule(int x, int y, int w, int h, int pressed, int primary);

@@ -22,7 +22,7 @@
 
 ### 数据与并发约束
 
-- **曲目清单只来自系统库。** 固定只读查询 `/usr/data/fiio/db/song.db` 的 `SONG.PATH`。启动走 `--sync`，手动核验走 `--index`。不遍历 TF 卡寻找音乐，不要求 music 前缀，不写系统库。允许读取库内文件元数据、同名 LRC、已知封面文件以及枚举应用自有缓存。
+- **曲目清单只来自系统库。** 固定只读查询 `/usr/data/fiio/db/song.db` 的 `SONG.PATH`。启动走 `--sync`，手动核验走 `--index`。不遍历 TF 卡寻找音乐，不要求 music 前缀，不写歌曲库。0.6.4 正常运行时仅在音量变化后写系统配置库的 SYSCONFIG.VOLUME，测试模式不写。允许读取库内文件元数据、同名 LRC、已知封面文件以及枚举应用自有缓存。
 - 按完整路径去重。仅过滤完整回收站目录名，保留普通隐藏目录。延续现有格式、CUE 和音轨参数判断。路径不可直接拼入 shell 或 SQL。查询失败和成功返回空库要分开处理。
 - **索引名固定为 `catalog`。** 布局标识写入文件头。先写同目录临时文件，检查写入和关闭结果，再重命名。读取验证长度、数量、路径和分组范围。失败保留上一份可用数据。曲目、专辑、艺术家、漫游和随机队列按需分配，检查溢出和分配失败。
 - 交换曲库时避免线程继续引用旧数组。播放中的文件被移除时保留当前上下文，下一次启动再应用。0.6 的专辑定位以目录和专辑标签为键，避免持久化数组下标。记住位置不自动开播。
@@ -40,7 +40,7 @@
 | 本机工具 | POSIX shell、Docker、curl、shasum、zip、unzip、file、Clang 与 sanitizers、sqlite3。歌词测试另需 pkg-config、FreeType、libpng 和可用测试字体，生成 GIF 需 FFmpeg |
 | 文档与原型 | Python 3.9+、Node.js、可被 Node 解析的 playwright 包和 Chrome。ADB 仅用于设备任务 |
 
-先设置 `SDK` 与 `HOST_LIBS`。脚本中的临时路径只适用于原环境。以下从项目根目录运行，以 0.6.3 为例。
+先设置 `SDK` 与 `HOST_LIBS`。脚本中的临时路径只适用于原环境。以下从项目根目录运行，以 0.6.4 为例。
 
 ```sh
 (
@@ -55,8 +55,8 @@
 )
 ```
 
-- [build.sh](src/build.sh) 开启 `-Wall -Wextra -Werror`。保留警告检查。目标产物为 `build/Orbit063/orbit`，不能在 Mac 上直接运行。
-- [tests/all.sh](src/tests/all.sh) 覆盖 host、swap、release、roam、selection、wall、wifi、playback、lyrics。老版本按各自脚本执行。部分用例用 sed 抽取 C 函数，重命名或调整边界时同步更新测试。预览命令 `sh tests/lyrics.sh --preview` 会重写预览资源。
+- [build.sh](src/build.sh) 开启 `-Wall -Wextra -Werror`。保留警告检查。目标产物为 `build/Orbit064/orbit`，不能在 Mac 上直接运行。
+- [tests/all.sh](src/tests/all.sh) 覆盖 host、swap、release、roam、selection、wall、wifi、volume、playback、lyrics。老版本按各自脚本执行。部分用例用 sed 抽取 C 函数，重命名或调整边界时同步更新测试。预览命令 `sh tests/lyrics.sh --preview` 会重写预览资源。
 - 从根目录运行 `python3 docs/check-links.py` 检查文档相对路径。当前网页专项检查可用 `node docs/check-prototypes.cjs sync roam`。全量脚本验证当前版本的完整入口和全部交互用例。
 
 ## 4. 开发和验收规范
@@ -82,7 +82,9 @@
 2. 每个独立改动连同对应原型、测试和文档一起验证、提交。执行 `git add -- 路径` 后检查 `git diff --cached --stat`、`git diff --cached --check` 和实际内容。使用中文 Conventional Commits，例如 `fix(sync): 过滤回收站曲目`、`feat(lyrics): 增加渐进高亮`。其他类型可用 perf、refactor、prototype、test、docs、release。
 3. 多项变更从 main 建立 `release/X.Y.Z`，合并选定功能和修复分支并回归。小修复可直接在 fix 分支完成发布准备。不要把未验收的功能顺带合入。
 
-### 每次迭代必须同步完整交互原型
+### UI 先做原型，用户确认交互后再开发
+
+- 新版本需求涉及界面设计或交互修改时，先更新完整原型，提供可操作的预览入口，让用户体验并确认。收到调整意见后继续修改原型，直到用户明确确认当前方案，再开始对应的原生开发。仅查看预览或要求试另一个方案不代表确认。
 
 - 每次功能、测试和修复迭代都维护 `prototype/prototype.html`，保持离线可打开。对照原生页面入口、返回、手势、时间、持久化和异常状态。底层改动也要核验相关状态，说明无可见变化的部分。截图、GIF 和单项演示不能代替完整原型。
 - 只使用本地模拟数据，不访问真实账号、音乐或网络。新增交互在 prototype 下添加对应的 *-check.js 并纳入默认全量检查。历史快照页不改写、不删除。

@@ -115,7 +115,7 @@ static void setting_action(int x, int y) {
     if (y < 113)
       wifi_toggle();
     else if (y < 167)
-      volume = clamp(volume + (x < 150 ? -1 : x > 210 ? 1 : 0), 0, max_volume);
+      adjust_volume(x < 150 ? -1 : x > 210 ? 1 : 0);
     else if (y < 221)
       page = CACHE;
     else if (y < 275 && !scanning)
@@ -135,7 +135,7 @@ static void setting_action(int x, int y) {
 static void draw_settings(void) {
   background(-1);
   if (page == SETTINGS) {
-    label(180, 40, 180, 17, 0, 250, "‹  设置   ·   0.6.3");
+    label(180, 40, 180, 17, 0, 250, "‹  设置   ·   0.6.4");
     const char *state = disconnecting ? "正在断开"
                         : network
                             ? (connection ? "已连接 · 断开" : "连接中 · 取消")
@@ -143,8 +143,12 @@ static void draw_settings(void) {
                         : wifi_error ? "失败 · 重试"
                                      : "连接已存网络";
     label(180, 87, 260, 17, 0, 245, "Wi-Fi     %s", state);
-    label(180, 140, 290, 18, 0, 256, "−       音量  %d / %d       +",
-          (int)volume, max_volume);
+    if (system_muted || !max_volume)
+      label(180, 140, 290, 18, 0, 256, "%s",
+            system_muted ? "系统已静音" : "系统音量不可用");
+    else
+      label(180, 140, 290, 18, 0, 256, "−       音量  %d / %d       +",
+            (int)volume, max_volume);
     menu_row(194, "封面缓存");
     if (scanning)
       sync_status(241, 166, 17);

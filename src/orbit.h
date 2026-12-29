@@ -74,6 +74,4 @@ int run(int test);
 int artwork(Track *, uint32_t *);
 void warm_audio(int);
 void idle_audio(void);
-extern int max_volume;
-void system_volume(void);
 int online(void);

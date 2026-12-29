@@ -1,5 +1,6 @@
-prototype/prototype.html PASS Orbit · Beta 0.6.3 · SNOWSKY DISC
-playback PASS automatic wrap, double tap, artist boundary, order, reload, session volume, roam preferences and focus, repeat and shuffle
+prototype/prototype.html PASS Orbit · Beta 0.6.4 · SNOWSKY DISC
+volume PASS preview toggle, auto-hide, stock startup, shared keys and settings, exit, reload, max and mute
+playback PASS automatic wrap, double tap, artist boundary, order, reload, system volume, roam preferences and focus, repeat and shuffle
 seek PASS paused direct seek, held reverse, quarter turns, jitter and no-op release
 highlight PASS multi-row mask, pause, seek, rewind, final line and long text
 rotation PASS player to lyrics by physical swipe in all four orientations

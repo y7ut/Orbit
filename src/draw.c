@@ -189,6 +189,42 @@ static void draw_cover(int album, int x, int y, int size, float angle,
     }
   }
 }
+// Match the prototype's 84 px badge, with a clockwise arc from twelve.
+void volume_overlay(int value, int limit) {
+  Color saved = ink, base = blend(paper, 0x101014, 82);
+  ink = 0xfffdf9;
+  if (contrast(base, ink) < 4.5f)
+    base = blend(base, 0x101014, 80);
+  float angle = limit ? value * (2 * M_PI) / limit : 0;
+  float sx = sinf(angle), cy = cosf(angle);
+  for (int j = -42; j < 42; j++)
+    for (int i = -42; i < 42; i++) {
+      float x = i + .5f, y = j + .5f, r = sqrtf(x*x + y*y);
+      if (r >= 42.5f)
+        continue;
+      Color c = base;
+      if (r >= 31 && r <= 39) {
+        float edge = fabsf(r - 35);
+        float rail = fminf(1, fmaxf(0, 2 - edge));
+        c = blend(base, ink, 54 * rail);
+        if (value) {
+          float cross = x*cy + y*sx;
+          int arc = 2*value <= limit ? x >= 0 && cross <= 0
+                                     : x >= 0 || cross <= 0;
+          float dx = x - 35*sx, dy = y + 35*cy;
+          float fill = 3.8f - sqrtf(dx*dx + dy*dy);
+          if (arc)
+            fill = fmaxf(fill, 2.25f - edge);
+          else if (fabsf(x) < 3 && y < 0)
+            fill = fmaxf(fill, 2.25f - sqrtf(x*x + (y+35)*(y+35)));
+          c = blend(c, ink, 256 * fminf(1, fmaxf(0, fill)));
+        }
+      }
+      point(180+i, 180+j, c, 256 * fminf(1, 42.5f - r));
+    }
+  label(180, 180, 60, value >= 100 ? 24 : 29, 0, 256, "%d", value);
+  ink = saved;
+}
 void dial(float fraction) {
   for (int i = 0; i < 1080; i++) {
     float a = i * (2 * M_PI / 1080);

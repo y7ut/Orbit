@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="data:,">
-<title>Orbit · Beta 0.6.3 · SNOWSKY DISC</title>
+<title>Orbit · Beta 0.6.4 · SNOWSKY DISC</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;color:#212221;background:radial-gradient(ellipse at 50% 40%,#fffefa,#efefeb 73%);font:14px -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;text-align:center;user-select:none;-webkit-user-select:none}
@@ -14,7 +14,7 @@ header i:after{content:"";background:#fc532c;width:5px;height:5px;border-radius:
 small,footer{font:11px Menlo,monospace;letter-spacing:1px;color:#686964}
 button,select{border:none;background:none;color:inherit;font:inherit;cursor:pointer;padding:0}
 header div{display:flex;gap:8px}
-select,#scale{font-size:13px;padding:8px 12px;border-radius:24px;background:#ffffff80;border:1px solid #0002}
+select,#scale,#volumeToggle{font-size:13px;padding:8px 12px;border-radius:24px;background:#ffffff80;border:1px solid #0002}
 main{display:grid;justify-items:center;align-content:center;min-height:calc(100svh - 138px);gap:clamp(22px,4vh,44px);padding:28px 0}
 nav{padding:4px;background:#dedfdac9;border-radius:30px;display:flex}
 nav button{padding:9px 19px;color:#62635f;font-weight:500;border-radius:24px}
@@ -134,7 +134,7 @@ img{box-shadow:0 4px 10px #0002}
 footer{height:62px;border-bottom:none;border-top:1px solid #0002}
 @media(max-width:650px){header{height:62px}header small{display:none}nav button{padding:9px 14px}footer{font-size:10px;letter-spacing:0}#hint{font-size:13px}#case:not(.actual){width:min(96vw,490px)}}
 footer a{color:inherit;text-underline-offset:3px}
-@media(max-width:700px){header{height:auto;min-height:66px;gap:6px}header b{font-size:21px}header small{display:none}header div{gap:4px}select,#scale{padding:7px 5px;font-size:12px}nav button{padding:9px 10px}nav{max-width:100%;flex-wrap:wrap;justify-content:center}footer{gap:8px;flex-wrap:wrap;justify-content:center;align-content:center}main{padding:20px 0}#rim{min-width:0;min-height:0;overflow:hidden}}
+@media(max-width:700px){header{height:auto;min-height:66px;gap:6px}header b{font-size:21px}header small{display:none}header div{gap:4px}select,#scale,#volumeToggle{padding:7px 5px;font-size:12px}nav button{padding:9px 10px}nav{max-width:100%;flex-wrap:wrap;justify-content:center}footer{gap:8px;flex-wrap:wrap;justify-content:center;align-content:center}main{padding:20px 0}#rim{min-width:0;min-height:0;overflow:hidden}}
 @media(max-width:385px){header{flex-direction:column;padding:10px}nav button{font-size:13px;padding:9px 8px}}
 
 #prefs{height:100%;display:flex;align-items:center;justify-content:center;flex-direction:column;background:#17171a;color:#fffdf9;font-size:17px}
@@ -208,15 +208,25 @@ nav button{padding-inline:14px}
 header div{flex-wrap:wrap;justify-content:center}
 @media(max-width:880px){header small{display:none}}
 @media(max-width:570px){header{height:auto;flex-direction:column;padding:9px 0}header select{padding:6px}}
+#volumeHUD{position:absolute;top:138px;left:138px;width:84px;height:84px;pointer-events:none;z-index:25;border-radius:50%;background:color-mix(in srgb,var(--paper) 68%,#101014);color:var(--ink);box-shadow:0 2px 8px #0003}
+#volumeHUD svg{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:currentColor}
+#volumeHUD output{position:absolute;inset:0;display:grid;place-items:center;font:600 29px/1 system-ui;font-variant-numeric:tabular-nums;letter-spacing:-.04em}
 </style>
-<header><b><i></i>Orbit</b><small>BETA 0.6.3　 /　 SNOWSKY DISC</small><div><select id="rotation" aria-label="模拟系统屏幕方向"><option value="0">方向 0°</option><option value="90">90°</option><option value="180">180°</option><option value="270">270°</option></select><select id="network" aria-label="模拟歌词网络"><option value="off">模拟离线</option><option value="on">模拟在线</option><option value="none">无匹配结果</option></select><button id="lock">熄屏</button><button id="scale">360 px</button><select id="size" aria-label="模拟本地专辑数量"></select></div></header>
+<header><b><i></i>Orbit</b><small>BETA 0.6.4　 /　 SNOWSKY DISC</small><div><select id="rotation" aria-label="模拟系统屏幕方向"><option value="0">方向 0°</option><option value="90">90°</option><option value="180">180°</option><option value="270">270°</option></select><select id="network" aria-label="模拟歌词网络"><option value="off">模拟离线</option><option value="on">模拟在线</option><option value="none">无匹配结果</option></select><button id="volumeToggle" aria-controls="volumeHUD" aria-expanded="false">显示音量</button><button id="lock">熄屏</button><button id="scale">360 px</button><select id="size" aria-label="模拟本地专辑数量"></select></div></header>
 <main>
 <nav></nav>
-<div id="case"><div id="rim"><section id="screen"><div id="view"></div></section></div></div>
+<div id="case"><div id="rim"><section id="screen"><div id="view"></div><div id="volumeHUD" hidden>
+ <svg viewBox="0 0 84 84" aria-hidden="true">
+  <circle cx="42" cy="42" r="35" stroke-width="3" opacity=".21"/>
+  <circle id="volumeArc" cx="42" cy="42" r="35" stroke-width="3.5" stroke-linecap="round" transform="rotate(-90 42 42)" pathLength="100"/>
+  <circle id="volumeDot" cx="42" cy="7" r="3.3" fill="currentColor" stroke="none"/>
+ </svg>
+ <output id="volumeNumber" aria-label="音量"></output>
+</div></section></div></div>
 <div id="meters"><button hidden id="drift">暂停漂移</button><button hidden id="shuffleWall">重新洗牌</button><button hidden id="spot">聚光开</button><small>外圈进度 · 真机用 A</small><button data-style="orbit" aria-pressed="true">A　轨道</button><button data-style="marks">B　刻度</button><button data-style="badge">C　圆标</button></div>
 <div id="hint"></div>
 </main>
-<footer><span>ORBIT　/　BETA 0.6.3</span><span>离线模拟 · 无音频 · 不发送请求</span><a href="README.md">使用与验收记录 ↗</a></footer>
+<footer><span>ORBIT　/　BETA 0.6.4</span><span>离线模拟 · 无音频 · 不发送请求</span><a href="README.md">使用与验收记录 ↗</a></footer>
 <script>
 const $=id=>document.getElementById(id), screenEl=$('screen'), view=$('view'),nav=document.querySelector('nav')
 new ResizeObserver(()=>screenEl.style.transform='scale('+($('rim').clientWidth/384)+')').observe($('rim'))
@@ -861,14 +871,48 @@ function syncMarkup(){
  const text=syncPercent<0?'正在读取曲库':syncPercent===100?'正在整理索引':'同步曲库　'+syncPercent+'%'
  return text+'<i><b style="width:'+Math.max(0,syncPercent)+'%"></b></i>'
 }
-let returnPage=0,vol=40,cap=128,used=16.8,updating=false,updated=false,glide=false
+let returnPage=0,vol,volMax,volMuted,cap=128,used=16.8,updating=false,updated=false,glide=false
+function readVolume(){
+ let state={volume:40,max:83,mute:false}
+ try{state=JSON.parse(localStorage.getItem('disc.volume'))??state}catch{}
+ volMax=Number.isInteger(state.max)&&state.max>0&&state.max<=120&&Number.isInteger(state.volume)&&state.volume>=0?state.max:0
+ volMuted=!!state.mute
+ vol=volMuted||!volMax?0:Math.min(state.volume,volMax)
+}
+let volumeTimer
+function setVolumeVisible(visible){
+ clearTimeout(volumeTimer)
+ $('volumeHUD').hidden=!visible
+ $('volumeToggle').textContent=visible?'收起音量':'显示音量'
+ $('volumeToggle').setAttribute('aria-expanded',String(visible))
+}
+function hideVolume(){setVolumeVisible(false)}
+$('volumeToggle').onclick=()=>$('volumeHUD').hidden?showVolume(true):hideVolume()
+function showVolume(pinned=false){
+ const fraction=vol/(volMax||1)
+ setVolumeVisible(true)
+ $('volumeArc').setAttribute('stroke-dasharray',fraction*100+' 100')
+ $('volumeDot').setAttribute('transform','rotate('+fraction*360+' 42 42)')
+ $('volumeArc').style.display=$('volumeDot').style.display=vol?'':'none'
+ $('volumeNumber').value=vol
+ $('volumeNumber').style.fontSize=vol>=100?'24px':''
+ if(!pinned)volumeTimer=setTimeout(hideVolume,1100)
+}
+function adjustVolume(step){
+ const next=Math.max(0,Math.min(volMax,vol+step))
+ if(volMuted||vol===next)return
+ vol=next
+ if(location.hash!=='#volume')try{localStorage.setItem('disc.volume',JSON.stringify({volume:vol,max:volMax,mute:false}))}catch{}
+ if(page===7)prefs()
+}
+readVolume()
 function settings(){returnPage=page===4?0:page;show(7)}
 function prefs(){
  const online=$('network').value!=='off'
  view.innerHTML='<section id="prefs">'+(page===7?`
- <button id="close">‹　设置　·　0.6.3</button>
+ <button id="close">‹　设置　·　0.6.4</button>
  <button id="wifi">Wi-Fi　${online?'已连接 · 断开':'连接已存网络'}</button>
- <div><button id="less">−</button>音量 ${vol}/83<button id="more">+</button></div>
+ <div>${volMuted?'系统已静音':!volMax?'系统音量不可用':`<button id="less">−</button>音量 ${vol}/${volMax}<button id="more">+</button>`}</div>
  <button id="cache">封面缓存</button>
  <button id="update">${updating?syncMarkup():updated?'已同步 · 再次同步':'同步曲库'}</button>
  <button id="leave">退出 Orbit</button>`:page===8?`
@@ -881,8 +925,8 @@ function prefs(){
  $('close').onclick=back
  if(page===7){
   $('wifi').onclick=()=>{$('network').value=online?'off':'on';prefs()}
-  $('less').onclick=()=>{vol=Math.max(0,vol-1);prefs()}
-  $('more').onclick=()=>{vol=Math.min(83,vol+1);prefs()}
+  if($('less'))$('less').onclick=()=>adjustVolume(-1)
+  if($('more'))$('more').onclick=()=>adjustVolume(1)
   $('cache').onclick=()=>show(8)
   $('update').onclick=()=>{if(updating)return
    updating=true;syncPercent=-2;prefs()
@@ -928,7 +972,7 @@ function show(p,visible=false){
   b.onclick=()=>{if(id===0)return switchWall(roamTab);if(m!=null)mode=m;show(id)}
   nav.append(b)
  }
- if(p>=7){$('hint').textContent='模拟设置 · 点顶部或右滑返回 · 同步曲库时继续播放';return prefs()}
+ if(p>=7){$('hint').textContent='模拟设置 · 键盘 + / − 调系统音量 · 点顶部或右滑返回';return prefs()}
  bg(p===3||p>=5?current().id:p===1?listAlbum.id:count?item().id:null)
  $('hint').innerHTML={
   0:shelf==='artists'?'轻点艺术家查看专辑 · 顶部菜单返回我的音乐':count?'横滑翻专辑 · 沿外圈转动看进度 · 轻点封面看曲目 · 长按松手播放<br><span>顶部下拉进设置 · 滑行中轻点刹停</span>':'暂无本地音乐，请调整模拟专辑数量',
@@ -981,7 +1025,7 @@ function show(p,visible=false){
  }
 }
 function reset(){
- controlsOpen=false;vol=40
+ controlsOpen=false;readVolume();hideVolume()
  active=null;started=playing=false;track=elapsed=pos=goal=mode=0;historyTracks=[];future=[];count=+$('size').value;rebuild()
  const a=library.find(item=>albumKey(item)===remembered)
  if(a)focusAlbum(a)
@@ -1172,10 +1216,15 @@ rim.onpointercancel=release
 window.addEventListener('blur',()=>{if(drag)release({pointerId:drag.id,type:'pointercancel'})})
 $('lock').onclick=()=>{
  const asleep=screenEl.classList.toggle('asleep')
+ $('volumeToggle').disabled=asleep
  $('lock').textContent=asleep?'亮屏':'熄屏'
  $('rim').inert=asleep;nav.inert=asleep
 }
 document.onkeydown=e=>{
+ if(e.target===$('volumeToggle')&&e.code==='Space')return
+ if(!$('restart')&&!e.ctrlKey&&!e.metaKey&&!e.target.closest('select,input')&&['+','=','-'].includes(e.key)){
+  e.preventDefault();adjustVolume(e.key==='-'?-1:1);showVolume();return
+ }
  if(screenEl.classList.contains('asleep'))return
  if(e.target.closest('select,input')||drag||$('restart'))return
  const delta=Number(e.key==='ArrowRight')-Number(e.key==='ArrowLeft')
@@ -1200,6 +1249,15 @@ setInterval(()=>{
  if(!screenEl.classList.contains('asleep'))tick()
 },48)
 function openPreview(){
+ hideVolume()
+ if(location.hash==='#volume'&&library.length){
+  active=anchor();track=1;started=true;playing=false;controlsOpen=false;mode=0
+  show(3)
+  vol=43;volMax=100;volMuted=false;showVolume(true)
+  $('hint').textContent='音量预览 · 按 + / − 调节 · 调节后 1.1 秒自动隐藏'
+  return
+ }
+ readVolume()
  if(location.hash==='#seek'&&library.length){
   active=anchor();track=1;elapsed=current().duration/3
   controlsOpen=true;started=true;playing=false;mode=0
@@ -1211,7 +1269,7 @@ function openPreview(){
  }else switchWall(location.hash==='#roam')
 }
 window.onhashchange=openPreview
-if(['#lyrics','#seek'].includes(location.hash))openPreview()
+if(['#lyrics','#seek','#volume'].includes(location.hash))openPreview()
 else show(0)
 </script>
 </html>

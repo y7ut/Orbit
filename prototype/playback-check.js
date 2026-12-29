@@ -18,13 +18,13 @@ async page=>{
  await page.reload()
  await test("roaming&&!drift&&!spot&&shuffleSeed==="+seed+"&&order===1&&!playing")
  await page.waitForFunction(()=>field.tiles.some(t=>t.a.index===4&&Math.hypot(t.x,t.y)<5))
- await page.evaluate(()=>{vol=56;reset()})
- await test("vol===40&&order===1&&pos===4&&!playing")
+ await page.evaluate(()=>{adjustVolume(1);reset()})
+ await test("vol===41&&order===1&&pos===4&&!playing")
  await page.evaluate(()=>{active=library[4];playAt(11);skip(1,true)})
  await test('active.index===4&&track===0')
  await page.evaluate(()=>{order=2;skip(1,true)})
  await test('track===0')
  await page.evaluate(()=>{order=3;skip(1,true)})
  await test('active.index===4&&track!==0')
- return 'PASS automatic wrap, double tap, artist boundary, order, reload, session volume, roam preferences and focus, repeat and shuffle'
+ return 'PASS automatic wrap, double tap, artist boundary, order, reload, system volume, roam preferences and focus, repeat and shuffle'
 }

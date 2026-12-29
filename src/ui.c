@@ -529,6 +529,7 @@ static void menu_row(int y, const char *title) {
   if (y != 287)
     pill(180, y + 28, 202, 2, 0, ink, 26);
 }
+#include "system_volume.inc"
 #include "settings.inc"
 static void match_screen(void) {
   background(queue);
@@ -851,13 +852,8 @@ static void render(void) {
     if (abs(dx) > 18 && (dx > 0 || page != LIST))
       pill(dx > 0 ? 10 : 350, 180, 6, 52, 3, 0xffffff, 170);
   }
-  if (now < volume_until) {
-    Color saved = ink;
-    ink = 0xffffff;
-    pill(180, 83, 130, 40, 20, 0, 200);
-    label(180, 83, 120, 16, 0, 256, "音量  %d", volume);
-    ink = saved;
-  }
+  if (now < volume_until)
+    volume_overlay(volume, max_volume);
 }
 #include "panel.inc"
 static int fb, keys, input;
@@ -892,6 +888,11 @@ static void present(void) {
   panel_frame(buffer + v.yoffset * fix.line_length, fix.line_length);
   if (ioctl(fb, FBIOPAN_DISPLAY, &v))
     quit = 1;
+}
+static void volume_key(disc_hw_key key) {
+  adjust_volume(key == DISC_HW_KEY_VOLUME_UP ? 1 : -1);
+  volume_until = now + 1100;
+  dirty = 1;
 }
 static void inputs(void) {
   struct input_event e;
@@ -939,12 +940,8 @@ static void inputs(void) {
       }
       dirty = 1;
     }
-    if (k == DISC_HW_KEY_VOLUME_UP || k == DISC_HW_KEY_VOLUME_DOWN) {
-      volume =
-          clamp(volume + (k == DISC_HW_KEY_VOLUME_UP ? 1 : -1), 0, max_volume);
-      volume_until = now + 1100;
-      dirty = 1;
-    }
+    if (k == DISC_HW_KEY_VOLUME_UP || k == DISC_HW_KEY_VOLUME_DOWN)
+      volume_key(k);
   }
 }
 static int reserve_views(const Library *l) {
@@ -996,6 +993,7 @@ int run(int test) {
     int inactive = 0;
     while (!quit) {
       now = (int)((unsigned)clock_ms() - (unsigned)start) + 1;
+      save_volume(0);
       check_wifi();
       int syncing = scanning;
       apply_scan();
@@ -1075,6 +1073,7 @@ int run(int test) {
       usleep(off ? 30000 : 8000);
     }
   }
+  save_volume(1);
   match_cancel();
   wifi_stop();
   stop_audio();
