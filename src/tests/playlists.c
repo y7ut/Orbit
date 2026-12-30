@@ -13,7 +13,7 @@ int main(void) {
                      {.id = "/tmp/sdcard/Other/A.ogg"}};
   lib = (Library){2, 3, albums, tracks, NULL};
   Mixes s = {0};
-  assert(mixes_load(&s, dir) && s.count == 3);
+  assert(mixes_load(&s, dir) && s.count == 1);
   Mix *m = s.items;
   assert(!strcmp(m->name, "我的收藏") && !m->count);
   assert(mix_edit(m, dir, -1, 0, -1) && m->count == 2 && m->valid == 2);
@@ -32,18 +32,21 @@ int main(void) {
   assert(mix_edit(m, dir, -1, 0, 1) && m->count == 5);
   assert(!mix_edit(m, "absent", -1, 0, 1) && m->count == 5);
   put("\xff\xff");
-  assert(!mixes_load(&s, dir) && s.count == 2);
+  assert(!mixes_load(&s, dir) && s.count == 0);
   assert(!unlink("Playlists/我的收藏.m3u8") && mixes_load(&s, dir) &&
-         s.count == 2);
+         s.count == 0);
   FILE *f = fopen("Playlists/自定义.M3U8", "wb");
   assert(f);
   for (int i = 0; i < 5200; i++)
     fputs("../Other/A.ogg\n", f);
-  assert(!fclose(f) && mixes_load(&s, dir) && s.count == 3 &&
-         s.items[2].valid == 5200);
+  assert(!fclose(f) && mixes_load(&s, dir) && s.count == 1 &&
+         s.items[0].valid == 5200);
   lib = (Library){0};
-  assert(mixes_load(&s, dir) && s.items[2].count == 5200 && !s.items[2].valid);
+  assert(mixes_load(&s, dir) && s.items[0].count == 5200 && !s.items[0].valid);
+  put("");
+  assert(mixes_load(&s, dir) && s.count == 2 &&
+         !strcmp(s.items[0].name, "我的收藏") && s.items[1].count == 5200);
   mixes_free(&s);
-  puts("PASS M3U8 defaults, duplicates, missing, UTF-8, CRLF, comments, stale "
+  puts("PASS M3U8 single default, duplicates, missing, UTF-8, CRLF, comments, stale "
        "edit, 5200 rows and empty catalog");
 }

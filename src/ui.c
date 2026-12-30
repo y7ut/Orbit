@@ -567,7 +567,7 @@ static void primary(int y, const char *title) {
   ink = saved;
 }
 static void menu_row(int y, const char *title) {
-  label(180, y, 224, 20, 0, pressed(y, 224, 48) ? 140 : 256, "%s", title);
+  label(180, y, 224, 18, 0, pressed(y, 224, 48) ? 140 : 256, "%s", title);
   if (y != 287)
     pill(180, y + 28, 202, 2, 0, ink, 26);
 }

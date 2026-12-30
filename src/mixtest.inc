@@ -1,7 +1,24 @@
 // Only called with silent output and the explicit validation marker.
 // UI writes go to Playlists beside the test binary, never the card root.
 static int mix_regression(int hardware) {
-  CHECK(silent && lib.count >= 8 && mixes.count == 3 && length(0) >= 2)
+  CHECK(silent && lib.count >= 8 && length(0) >= 2)
+  if (!hardware && mixes.count == 1) {
+    CHECK(!strcmp(mixes.items[0].name, "我的收藏") && !mixes.items[0].count)
+    browse(PLAYLISTS, 0);
+    page = WALL;
+    save_frame("single-default");
+    CHECK(wall_count() == 1)
+    browse(ALL_ALBUMS, 0);
+    // Extra fixtures belong only to the isolated three-list regression.
+    const char *fixtures[] = {"Playlists/深夜驾驶.m3u8", "Playlists/上班通勤.m3u8"};
+    for (int i = 0; i < 2; i++) {
+      int fd = open(fixtures[i], O_CREAT | O_WRONLY | O_EXCL, 0644);
+      CHECK(fd >= 0 && !close(fd))
+    }
+    reload_mixes();
+    fprintf(stderr, "Single default and imported lists PASS\n");
+  }
+  CHECK(mixes.count == 3)
   now = 1500;
   if (hardware) {
     CHECK(mixes.items[0].valid >= 3)
@@ -51,6 +68,13 @@ static int mix_regression(int hardware) {
   swipe(180, 240, 180, 90);
   CHECK(page == MENU && menu_scroll == 116)
   save_frame("menu-bottom");
+  swipe(180, 215, 180, 215);
+  CHECK(page == SETTINGS)
+  save_frame("settings");
+  swipe(180, 40, 180, 40);
+  CHECK(page == WALL)
+  swipe(180, 37, 180, 37);
+  CHECK(page == MENU)
   swipe(180, 90, 180, 240);
   CHECK(!menu_scroll)
   swipe(180, 238, 180, 238);

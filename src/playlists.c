@@ -7,7 +7,8 @@
 
 #define ROOT "/tmp/sdcard/"
 #define MAX_FILE (4u * 1024 * 1024)
-static const char *defaults[] = {"我的收藏.m3u8", "深夜驾驶.m3u8",
+// Retain the original display order on upgraded cards. Only the first is created.
+static const char *const pinned[] = {"我的收藏.m3u8", "深夜驾驶.m3u8",
                                  "上班通勤.m3u8"};
 static void dispose(Mix *m) {
   free(m->raw);
@@ -149,9 +150,9 @@ static int read_mix(Mix *m, const char *path) {
 }
 static int cmp(const void *x, const void *y) {
   const Mix *a = x, *b = y;
-  for (int i = 0; i < 3; i++) {
+  for (size_t i = 0; i < sizeof pinned / sizeof *pinned; i++) {
     int diff =
-        (!strcmp(defaults[i], b->file)) - (!strcmp(defaults[i], a->file));
+        (!strcmp(pinned[i], b->file)) - (!strcmp(pinned[i], a->file));
     if (diff)
       return diff;
   }
@@ -163,14 +164,9 @@ int mixes_load(Mixes *dest, const char *dir) {
     return 0;
   int ok = 1;
   if (!mkdir(dir, 0755)) {
-    for (int i = 0; i < 3; i++) {
-      snprintf(path, sizeof path, "%s/%s", dir, defaults[i]);
-      int fd = open(path, O_CREAT | O_WRONLY | O_EXCL, 0644);
-      if (fd < 0)
-        ok = 0;
-      else
-        close(fd);
-    }
+    snprintf(path, sizeof path, "%s/%s", dir, pinned[0]);
+    int fd = open(path, O_CREAT | O_WRONLY | O_EXCL, 0644);
+    ok = fd >= 0 && !close(fd);
   }
   DIR *d = opendir(dir);
   if (!d) {

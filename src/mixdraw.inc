@@ -17,7 +17,7 @@ static void menu_draw(int a) {
                                : "正在播放");
       label(140, top + 10, 130, 14, -1, 202, "%s", current()->title);
     } else
-      label(180, top, 210, 19, 0, 150, "暂无播放记录");
+      label(180, top, 210, 17, 0, 150, "暂无播放记录");
   }
   const char *rows[] = {
       roaming() ? "回到经典" : "我的音乐", "艺术家", "播放列表",
@@ -27,12 +27,12 @@ static void menu_draw(int a) {
     if (y < 47 || y > 358)
       continue;
     pill(180, y - 24, 204, 2, 0, ink, 30);
-    label(180, y, 210, 21, 0,
+    label(180, y, 210, 18, 0,
           pressed(y, 210, 49) || (i == 3 && !lib.count) ? 140 : 256, "%s",
           rows[i]);
   }
   menu_fade(menu_scroll);
-  label(180, 35, 192, 19, 0, 235, "‹  %s", roaming() ? "漫游" : shelf_name());
+  label(180, 35, 192, 17, 0, 235, "‹  %s", roaming() ? "漫游" : shelf_name());
 }
 static void list_draw(void) {
   Mix *m = mix_view < 0 ? NULL : &mixes.items[mix_view];
