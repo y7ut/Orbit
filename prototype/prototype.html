@@ -207,8 +207,8 @@ header div{flex-wrap:wrap;justify-content:center}
 #boundary,#endArtist{border-bottom:1px solid currentColor}
 #view:has(#sources) .top,#prefs.menu #close{font-size:19px;height:50px;top:10px}
 #prefs.menu #close{position:absolute;border:0}
-.menuScroll{position:absolute;inset:60px 0 31px;overflow-y:auto;scrollbar-width:none;overscroll-behavior:contain;touch-action:pan-y;padding:9px 0 14px;mask:linear-gradient(transparent,#000 5% 95%,transparent)}
-.menuScroll>button,.menuScroll>div{width:100%;height:51px;display:flex;align-items:center;justify-content:center;position:relative;gap:12px;font-size:21px}
+.menuScroll{position:absolute;inset:60px 0 31px;overflow-y:auto;scrollbar-width:none;overscroll-behavior:contain;touch-action:pan-y;padding:9px 0 14px}
+.menuScroll>button,.menuScroll>div{width:100%;height:49px;display:flex;align-items:center;justify-content:center;position:relative;gap:12px;font-size:21px}
 .menuScroll>:not(:first-child):before{content:"";position:absolute;top:0;width:204px;height:1px;background:currentColor;opacity:.13}
 #sources #now{height:56px;padding:0 81px;font-size:19px}
 #sources #now small{font-size:15px}
@@ -216,7 +216,10 @@ header div{flex-wrap:wrap;justify-content:center}
 #prefs .menuScroll>button,#prefs .menuScroll>div{font-size:20px;height:50px}
 #prefs .menuScroll div button{width:50px;height:50px}
 #prefs #leave{color:#f6b29b}
-.menuArc{position:absolute;inset:0;width:360px;height:360px;pointer-events:none;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round}
+#sources{bottom:15px;padding:1px 0 35px}
+.menuScroll:is(.moreAbove,.moreBelow){mask:linear-gradient(var(--topEdge,#000),#000 36px,#000 calc(100% - 38px),var(--bottomEdge,#000))}
+.moreAbove{--topEdge:transparent}
+.moreBelow{--bottomEdge:transparent}
 #view:has(#addAlbum) #playAlbum{left:96px;width:122px}
 #addAlbum,#addSong{background:var(--soft);border-radius:50%;display:grid;place-items:center}
 #addAlbum{position:absolute;left:226px;top:25px;width:38px;height:38px;z-index:3}
@@ -1119,12 +1122,9 @@ readVolume()
 function menuScroll(list,offset=0){
  list.classList.add('menuScroll')
  if(list.scrollHeight<=list.clientHeight)return
- list.insertAdjacentHTML('afterend','<svg class="menuArc" viewBox="0 0 360 360" aria-hidden="true"><path d="M333 99 A173 173 0 0 1 333 261" opacity=".16"/><path d="M333 99 A173 173 0 0 1 333 261" pathLength="100" opacity=".76"/></svg>')
- const thumb=list.nextElementSibling.lastElementChild
  list.onscroll=()=>{
-  const size=100*list.clientHeight/list.scrollHeight
-  thumb.setAttribute('stroke-dasharray',size+' 101')
-  thumb.setAttribute('stroke-dashoffset',-100*list.scrollTop/list.scrollHeight)
+  list.classList.toggle('moreAbove',list.scrollTop>1)
+  list.classList.toggle('moreBelow',list.scrollHeight-list.clientHeight-list.scrollTop>1)
  }
  list.scrollTop=offset
  list.onscroll()

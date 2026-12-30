@@ -12,11 +12,15 @@ async page=>{
  const shot=name=>page.locator('#case').screenshot({path:'menu-'+name+'.png'})
  await click('back');await shot('start')
  await check("['now','local','people','toMix','toRoam'].every(id=>$(id).offsetTop+$(id).offsetHeight<=$('sources').clientHeight)")
- await drag(.7,.22);await check("page===4&&$('sources').scrollTop>=100")
+ await check("document.querySelector('#sources.moreBelow:not(.moreAbove)')&&!document.querySelector('.menuArc')&&$('scan').offsetTop+22<$('sources').clientHeight&&$('scan').offsetTop+$('scan').offsetHeight>$('sources').clientHeight")
+ await drag(.65,.51);await page.waitForSelector('#sources.moreAbove.moreBelow')
+ await shot('middle')
+ await drag(.7,.22);await page.waitForSelector('#sources.moreAbove:not(.moreBelow)')
+ await check("page===4&&$('exit').getBoundingClientRect().bottom<=$('sources').getBoundingClientRect().bottom")
  await shot('end')
  await click('scan');await shot('settings')
- await check("$('settingsList').scrollHeight===$('settingsList').clientHeight")
+ await check("getComputedStyle($('settingsList')).maskImage==='none'&&$('settingsList').scrollHeight===$('settingsList').clientHeight")
  await drag(.66,.35);await check("page===7&&!updating")
  await click('close');await check('page===0')
- return 'PASS five visible rows, scroll main menu, drag suppression and pinned back'
+ return 'PASS five visible rows, partial sixth row, edge fades, drag suppression and pinned back'
 }
