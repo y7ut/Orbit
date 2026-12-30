@@ -68,5 +68,10 @@ async page=>{
  await check('playing&&!queueMix.rows.includes(entry)')
  await page.evaluate(()=>skip(1,true))
  await check('entry===queueMix.rows[1]')
- return 'PASS playlist wall, swipe and hold, removal feedback, duplicates, first color, adding album and songs, queue and stop'
+ await page.evaluate(()=>{openMixes();pos=goal=2;show(0)})
+ await check('document.querySelector("#info span").textContent==="2 首歌曲"')
+ await shot('commute')
+ await click('#a2')
+ await check('document.querySelector(".unavailable span:last-child").textContent==="失效"')
+ return 'PASS playlist wall playable count, swipe and hold, removal feedback, duplicates, first color, adding album and songs, queue and stop'
 }

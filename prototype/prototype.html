@@ -509,10 +509,10 @@ themes.push('#41464e')
 let mixes=[],listMix=null,queueMix=null,entry=null,removedAt=0,albumOnly=false
 const available=m=>m.rows.filter(r=>!r.missing)
 function refreshMix(m){
- const valid=available(m),lost=m.rows.length-valid.length
+ const valid=available(m)
  m.records=[...new Set(valid.map(r=>r.a))]
  m.id=m.records[0]?.id??themes.length-1
- m.artist=lost?valid.length+' 首 · '+lost+' 首失效':valid.length+' 首歌曲'
+ m.artist=valid.length+' 首歌曲'
 }
 function seedMixes(){
  const demo=[
