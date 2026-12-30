@@ -8,7 +8,7 @@ process.chdir(out)
 ;(async()=>{
  const browser=await chromium.launch({channel:'chrome',headless:true})
  try {
-  for(const entry of process.argv.slice(2).length?process.argv.slice(2):[...snapshots,'menu','playlists','volume','playback','seek','highlight','rotation','prototype','artists','manual','roam','selection','text','wall','wifi','sync']){
+  for(const entry of process.argv.slice(2).length?process.argv.slice(2):[...snapshots,'menu','playlists','queue','volume','playback','seek','highlight','rotation','prototype','artists','manual','roam','selection','text','wall','wifi','sync']){
    const smoke=entry.endsWith('.html'),file=smoke?entry:current+'/prototype.html'
    const p=await browser.newPage({viewport:{width:1280,height:900}})
    p.setDefaultTimeout(3500)
