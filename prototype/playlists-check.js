@@ -1,0 +1,56 @@
+async page=>{
+ const click=s=>page.locator(s).first().click()
+ const tab=name=>page.locator('nav').getByText(name,{exact:true}).click()
+ const check=async expr=>{if(!await page.evaluate(expr))throw Error(expr)}
+ const shot=async name=>{
+  if(['add','remove'].includes(name)){
+   const icon=page.locator('.open .operate')
+   if(await icon.textContent()||await icon.locator('svg').count()!==1)throw Error('expected icon only')
+  }
+  await page.waitForTimeout(300)
+  await page.locator('#case').screenshot({path:'mix-'+name+'.png'})
+ }
+ const swipe=async (direction,level=.5)=>{
+  const {x,y,width,height}=await page.locator('#screen').boundingBox()
+  await page.mouse.move(x+width*.5,y+height*level)
+  await page.mouse.down()
+  await page.mouse.move(x+width*(.5+.23*direction),y+height*level,{steps:9})
+  await page.mouse.up()
+ }
+ await click('#back');await shot('menu');await click('#toMix')
+ await check('item().name==="我的收藏" && item().records.length>=4')
+ await shot('wall');await click('#a0')
+ await click('#mixName');await click('#a0')
+ await swipe(-1,.28);await shot('remove')
+ await swipe(1);await check('page===1&&!document.querySelector(".open")')
+ await swipe(-1,.28);await click('.open .operate');await click('#confirmRemove')
+ await check('item().rows.length===7&&item().id===4&&item().rows[3].a===library[0]')
+ await click('.row');await tab('信息');await shot('info')
+ await click('#addSong');await page.keyboard.press('Escape')
+ await check('!document.getElementById("sheet")&&mode===2')
+ await click('#addSong');await shot('choices');await click('#choices button')
+ await check('queueMix.rows[7].a===active&&queueMix.rows[7]!==entry')
+ await click('#queue');await check('listMix===queueMix')
+ await tab('专辑列表');await click('#art button')
+ await swipe(-1);await shot('add');await click('.open .operate');await click('#choices button')
+ await check('mixes[0].rows.length===9&&playing')
+ await click('#addAlbum');await click('#choices button:last-child')
+ await check('mixes[3].rows.length===12')
+ await tab('播放列表')
+ const box=await page.locator('#a0').boundingBox()
+ await page.mouse.move(box.x+box.width/2,box.y+box.height/2)
+ await page.mouse.down();await page.waitForTimeout(640);await page.mouse.up()
+ await check('queueMix===mixes[0]&&entry===queueMix.rows[0]')
+ await page.evaluate(()=>{order=0;playMix(queueMix,queueMix.rows.at(-1));skip(1,true)})
+ await check('!playing&&elapsed===current().duration')
+ await page.evaluate(()=>{playMix(mixes[2]);skip(1,true)})
+ await check('entry===mixes[2].rows[2]')
+ await page.evaluate(()=>{order=1;playMix(queueMix,queueMix.rows.at(-1));skip(1,true)})
+ await check('entry===queueMix.rows[0]&&playing')
+ await page.evaluate(()=>{order=0;show(1);removeEntry(0)})
+ await click('#confirmRemove')
+ await check('playing&&!queueMix.rows.includes(entry)')
+ await page.evaluate(()=>skip(1,true))
+ await check('entry===queueMix.rows[1]')
+ return 'PASS playlist wall, swipe, duplicates, first color, adding album and songs, queue and stop'
+}
