@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="data:,">
-<title>Orbit · Beta 0.8.0 · SNOWSKY DISC</title>
+<title>Orbit · Beta 0.8.1 · SNOWSKY DISC</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;color:#212221;background:radial-gradient(ellipse at 50% 40%,#fffefa,#efefeb 73%);font:14px -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;text-align:center;user-select:none;-webkit-user-select:none}
@@ -259,7 +259,7 @@ header div{flex-wrap:wrap;justify-content:center}
 #emptyNote{position:absolute;inset:125px 32px auto;line-height:2;font-size:16px}
 #emptyNote b{display:block;font-size:21px}
 </style>
-<header><b><i></i>Orbit</b><small>BETA 0.8.0　 /　 SNOWSKY DISC</small><div><select id="rotation" aria-label="模拟系统屏幕方向"><option value="0">方向 0°</option><option value="90">90°</option><option value="180">180°</option><option value="270">270°</option></select><select id="network" aria-label="模拟歌词网络"><option value="off">模拟离线</option><option value="on">模拟在线</option><option value="none">无匹配结果</option></select><button id="volumeToggle" aria-controls="volumeHUD" aria-expanded="false">显示音量</button><button id="lock">熄屏</button><button id="scale">360 px</button><select id="size" aria-label="模拟本地专辑数量"></select></div></header>
+<header><b><i></i>Orbit</b><small>BETA 0.8.1　 /　 SNOWSKY DISC</small><div><select id="rotation" aria-label="模拟系统屏幕方向"><option value="0">方向 0°</option><option value="90">90°</option><option value="180">180°</option><option value="270">270°</option></select><select id="network" aria-label="模拟歌词网络"><option value="off">模拟离线</option><option value="on">模拟在线</option><option value="none">无匹配结果</option></select><button id="volumeToggle" aria-controls="volumeHUD" aria-expanded="false">显示音量</button><button id="lock">熄屏</button><button id="scale">360 px</button><select id="size" aria-label="模拟本地专辑数量"></select></div></header>
 <main>
 <nav></nav>
 <div id="case"><div id="rim"><section id="screen"><div id="view"></div><div id="volumeHUD" hidden>
@@ -273,7 +273,7 @@ header div{flex-wrap:wrap;justify-content:center}
 <div id="meters"><button hidden id="drift">暂停漂移</button><button hidden id="shuffleWall">重新洗牌</button><button hidden id="spot">聚光开</button><small>外圈进度 · 真机用 A</small><button data-style="orbit" aria-pressed="true">A　轨道</button><button data-style="marks">B　刻度</button><button data-style="badge">C　圆标</button></div>
 <div id="hint"></div>
 </main>
-<footer><span>ORBIT　/　BETA 0.8.0</span><span>离线模拟 · 无音频 · 不发送请求</span><a href="README.md">使用与验收记录 ↗</a></footer>
+<footer><span>ORBIT　/　BETA 0.8.1</span><span>离线模拟 · 无音频 · 不发送请求</span><a href="README.md">使用与验收记录 ↗</a></footer>
 <script>
 const $=id=>document.getElementById(id), screenEl=$('screen'), view=$('view'),nav=document.querySelector('nav')
 new ResizeObserver(()=>screenEl.style.transform='scale('+($('rim').clientWidth/384)+')').observe($('rim'))
@@ -1134,7 +1134,7 @@ function prefs(){
  const offset=$('settingsList')?.scrollTop||0
  const online=$('network').value!=='off'
  view.innerHTML='<section id="prefs">'+(page===7?`
- <button id="close">‹　设置　·　0.8.0</button>
+ <button id="close">‹　设置　·　0.8.1</button>
  <section id="settingsList"><button id="wifi">Wi-Fi　${online?'已连接 · 断开':'连接已存网络'}</button>
  <div>${volMuted?'系统已静音':!volMax?'系统音量不可用':`<button id="less">−</button>音量 ${vol}/${volMax}<button id="more">+</button>`}</div>
  <button id="cache">封面缓存</button>
