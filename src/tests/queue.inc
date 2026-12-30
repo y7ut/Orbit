@@ -1,3 +1,10 @@
+static void wait_worker(void) {
+  for (int i=0; job.op && i<5000; i++) {
+    usleep(1000);
+    finish_work(0);
+  }
+  assert(!job.op);
+}
 static void fixture(const char *rows) {
   FILE *f = fopen("Playlists/我的收藏.m3u8", "wb");
   assert(f && fputs(rows, f) >= 0 && !fclose(f));
@@ -12,18 +19,34 @@ static void queue_tests(void) {
   reload_mixes();
   assert(mixes.count == 1 && !mixes.items[0].count);
   choose(0,0);
+  wait_worker();
   choose(0,0);
+  wait_worker();
   choose(0,-1);
+  wait_worker();
   assert(!sheet && mixes.items[0].count == 4 && strstr(toast, "已添加"));
   choose(-1,0);
+  wait_worker();
   assert(!sheet && mixes.items[0].count == 4 && strstr(toast, "写入失败"));
   assert(!unlink("Playlists/我的收藏.m3u8"));
   choose(0,0);
+  wait_worker();
   assert(!mixes.count && !sheet && strstr(toast, "电脑"));
   FILE *other = fopen("Playlists/Z.m3u8", "wb");
   assert(other && !fclose(other));
   fixture("/A\n/B\n/C\n/A\n/missing\n/B\n");
   assert(mixes.items[0].valid == 5);
+  MixRow *old_rows = mixes.items[0].rows;
+  choose(0,0);
+  assert(job.op == MIX_PICK && !sheet);
+  job.cancelled = 1;
+  wait_worker();
+  assert(!sheet && mixes.items[0].rows == old_rows);
+  choose(0,0);
+  mix_revision++;
+  wait_worker();
+  assert(!sheet && mixes.items[0].rows == old_rows);
+  puts("PASS pending picker cancelled and stale revision discarded");
   mix_queue = 0;
   mix_view = 0;
   queue = song = 0;
@@ -80,6 +103,7 @@ static void queue_tests(void) {
   int previous = mix_pos, left = remaining, saved[6];
   memcpy(saved, bag, sizeof(int)*left);
   choose(0,0);
+  wait_worker();
   assert(sheet && mixes.count == 2);
   sheet = 0;
   shelf = PLAYLISTS;
@@ -87,6 +111,7 @@ static void queue_tests(void) {
   reload_mixes();
   fixture("#EXTM3U\r\n/A\r\n/B\r\n/C\r\n/A\r\n/missing\r\n/B\r\n");
   edit_mix(1,-1);
+  wait_worker();
   assert(mixes.items[1].valid == 1 && left == remaining &&
          !memcmp(saved, bag, sizeof(int)*left));
   assert(advance(-1,0) && mix_pos == 3);
@@ -112,18 +137,22 @@ static void queue_tests(void) {
   mix_pos = 2;
   begin(0,1,1);
   edit_mix(0,0);
+  wait_worker();
   assert(!detached && mix_pos == 1);
   edit_mix(0,1);
+  wait_worker();
   assert(detached && song == 1 && !advance(1,1));
   order = 1;
   assert(advance(1,1) && !detached && !song);
   edit_mix(0,0);
+  wait_worker();
   for (order = 0; order < 4; order++)
     assert(!advance(1,1) && !advance(-1,0));
   fixture("/A\n/missing\n/C\n");
   mix_pos = detached = order = 0;
   begin(0,0,1);
   edit_mix(0,0);
+  wait_worker();
   assert(detached && !queue && advance(1,1) && queue == 1 && mix_pos == 1);
   mix_queue = -1;
   source_number(number, sizeof number);

@@ -5,14 +5,19 @@
 #include <limits.h>
 #include <sys/stat.h>
 
+#include "mixindex.inc"
+
 #define ROOT "/tmp/sdcard/"
 #define MAX_FILE (4u * 1024 * 1024)
 // Retain the original display order on upgraded cards. Only the first is created.
 static const char *const pinned[] = {"我的收藏.m3u8", "深夜驾驶.m3u8",
                                  "上班通勤.m3u8"};
 static void dispose(Mix *m) {
-  free(m->raw);
-  free(m->rows);
+  if (!m->refs || atomic_fetch_sub(m->refs, 1) == 1) {
+    free(m->refs);
+    free(m->raw);
+    free(m->rows);
+  }
   *m = (Mix){0};
 }
 void mixes_free(Mixes *s) {
@@ -43,7 +48,7 @@ static int utf8(const unsigned char *p, size_t size) {
 }
 // Resolve relative to the card's Playlists directory. Never open a path
 // supplied by a playlist.
-static void resolve(MixRow *r, const char *line, size_t n) {
+static void resolve(const MixIndex *idx, MixRow *r, const char *line, size_t n) {
   r->a = -1;
   if (n >= 1024)
     return;
@@ -74,17 +79,18 @@ static void resolve(MixRow *r, const char *line, size_t n) {
       strcat(path, part);
     }
   }
-  for (int a = 0; a < lib.count; a++) {
-    Album *album = &lib.albums[a];
-    for (int t = 0; t < album->count; t++)
-      if (!strcmp(lib.tracks[album->first + t].id, path)) {
-        r->a = a;
-        r->t = t;
-        return;
-      }
+  PathSlot *slot = lookup_path(idx, path);
+  if (slot && slot->path) {
+    r->a = slot->a;
+    r->t = slot->t;
   }
 }
-static int parse(Mix *m) {
+static int parse(const MixIndex *idx, Mix *m) {
+  m->refs = malloc(sizeof *m->refs);
+  if (!m->refs)
+    return 0;
+  atomic_init(m->refs, 1);
+  m->generation = idx->generation;
   if (!utf8((unsigned char *)m->raw, m->bytes))
     return 0;
   size_t i = !strncmp(m->raw, "\xef\xbb\xbf", 3) ? 3 : 0, info = 0,
@@ -121,7 +127,7 @@ static int parse(Mix *m) {
     MixRow *r = &m->rows[m->count++];
     *r = (MixRow){.start = start, .end = i, .info = info, .info_end = info_end};
     info = info_end = 0;
-    resolve(r, line, len);
+    resolve(idx, r, line, len);
     if (r->a < 0)
       continue;
     m->valid++;
@@ -158,10 +164,45 @@ static int cmp(const void *x, const void *y) {
   }
   return strcmp(a->file, b->file);
 }
-int mixes_load(Mixes *dest, const char *dir) {
-  char path[1024];
-  if (strlen(dir) > 700)
+// Immutable parsed rows are shared by the active UI and pending refresh.
+// Replacing one entry only drops that entry's reference.
+int mixes_snapshot(Mixes *out, const Mixes *src) {
+  *out = (Mixes){0};
+  if (!src->count)
+    return 1;
+  out->items = calloc(src->count, sizeof(Mix));
+  if (!out->items)
     return 0;
+  out->count = src->count;
+  for (int i = 0; i < src->count; i++) {
+    out->items[i] = src->items[i];
+    atomic_fetch_add(out->items[i].refs, 1);
+  }
+  return 1;
+}
+static int playlist_name(const char *name) {
+  size_t n = strlen(name);
+  return n > 5 && n <= 255 && strncmp(name, "._", 2) &&
+         !strcasecmp(name + n - 5, ".m3u8");
+}
+static int resolve_mix(const MixIndex *idx, Mix *m, const Mixes *cache) {
+  const Mix *old = cache->count ? bsearch(m, cache->items, cache->count,
+                                         sizeof(Mix), cmp) : NULL;
+  if (old && old->generation == idx->generation && m->bytes == old->bytes &&
+      !memcmp(m->raw, old->raw, m->bytes)) {
+    free(m->raw);
+    *m = *old;
+    atomic_fetch_add(m->refs, 1);
+    return 1;
+  }
+  return parse(idx, m);
+}
+static int load_for(MixIndex *idx, const Library *catalog, Mixes *dest, const char *dir) {
+  char path[1024];
+  if (strlen(dir) > 700 || !ensure_index(idx, catalog)) {
+    mixes_free(dest);
+    return 0;
+  }
   int ok = 1;
   if (!mkdir(dir, 0755)) {
     snprintf(path, sizeof path, "%s/%s", dir, pinned[0]);
@@ -177,14 +218,13 @@ int mixes_load(Mixes *dest, const char *dir) {
   struct dirent *e;
   while ((e = readdir(d))) {
     size_t n = strlen(e->d_name);
-    if (n <= 5 || n > 255 || !strncmp(e->d_name, "._", 2) ||
-        strcasecmp(e->d_name + n - 5, ".m3u8"))
+    if (!playlist_name(e->d_name))
       continue;
     Mix m = {0};
     memcpy(m.file, e->d_name, n);
     memcpy(m.name, e->d_name, n - 5);
     snprintf(path, sizeof path, "%s/%s", dir, m.file);
-    if (!read_mix(&m, path) || !parse(&m)) {
+    if (!read_mix(&m, path) || !resolve_mix(idx, &m, dest)) {
       dispose(&m);
       ok = 0;
       continue;
@@ -205,19 +245,70 @@ int mixes_load(Mixes *dest, const char *dir) {
   *dest = s;
   return ok;
 }
+static int matches_disk(const Mix *m, const char *path) {
+  Mix check = {0};
+  int ok = read_mix(&check, path) && check.bytes == m->bytes &&
+           !memcmp(check.raw, m->raw, m->bytes);
+  dispose(&check);
+  return ok;
+}
+static int current_for(const MixIndex *idx, const Mixes *s, const char *dir) {
+  DIR *d = opendir(dir);
+  if (!d)
+    return 0;
+  int count = 0;
+  struct dirent *entry;
+  while ((entry = readdir(d)))
+    if (playlist_name(entry->d_name))
+      count++;
+  closedir(d);
+  if (count != s->count)
+    return 0;
+  for (int i = 0; i < count; i++) {
+    const Mix *m = &s->items[i];
+    char path[1024];
+    if (m->generation != idx->generation ||
+        snprintf(path, sizeof path, "%s/%s", dir, m->file) >= (int)sizeof path ||
+        !matches_disk(m, path))
+      return 0;
+  }
+  return 1;
+}
+int mixes_load(Mixes *dest, const char *dir) {
+  return load_for(&active_index, &lib, dest, dir);
+}
+int mixes_current(const Mixes *s, const char *dir) {
+  return current_for(&active_index, s, dir);
+}
+void mix_stage_finish(MixIndex *idx, int publish) {
+  if (!idx)
+    return;
+  if (publish) {
+    mix_index_clear();
+    active_index = *idx;
+  } else
+    free(idx->slots);
+  free(idx);
+}
+MixIndex *mix_stage(Mixes *out, const char *dir, const Library *catalog) {
+  MixIndex *idx = calloc(1, sizeof *idx);
+  if (idx && load_for(idx, catalog, out, dir) && current_for(idx, out, dir))
+    return idx;
+  mixes_free(out);
+  mix_stage_finish(idx, 0);
+  return NULL;
+}
 // Keep comments, line endings and missing entries byte-for-byte. Only detach
 // the selected occurrence and its own EXTINF record.
 int mix_edit(Mix *m, const char *dir, int remove_row, int a, int t) {
   char path[1024], tmp[1024];
-  if (strlen(dir) > 700)
+  if (strlen(dir) > 700 || !ensure_index(&active_index, &lib))
     return 0;
   snprintf(path, sizeof path, "%s/%s", dir, m->file);
   snprintf(tmp, sizeof tmp, "%s/.orbit-XXXXXX", dir);
-  Mix check = {0}, out = {0};
-  int ok = read_mix(&check, path) && check.bytes == m->bytes &&
-           !memcmp(check.raw, m->raw, m->bytes);
-  dispose(&check);
-  if (!ok)
+  Mix out = {0};
+  int ok = matches_disk(m, path);
+  if (!ok || m->generation != active_index.generation)
     return 0;
   strcpy(out.file, m->file);
   strcpy(out.name, m->name);
@@ -258,13 +349,13 @@ int mix_edit(Mix *m, const char *dir, int remove_row, int a, int t) {
             snprintf(out.raw + out.bytes, size + 1 - out.bytes, "../%s\n",
                      lib.tracks[lib.albums[a].first + i].id + strlen(ROOT));
   }
-  if (out.bytes > MAX_FILE || !parse(&out))
+  if (out.bytes > MAX_FILE || !parse(&active_index, &out))
     goto fail;
   int fd = mkstemp(tmp);
   if (fd < 0)
     goto fail;
   ok = write(fd, out.raw, out.bytes) == (ssize_t)out.bytes && !fsync(fd);
-  if (close(fd) || !ok || rename(tmp, path)) {
+  if (close(fd) || !ok || !matches_disk(m, path) || rename(tmp, path)) {
     unlink(tmp);
     goto fail;
   }
@@ -293,6 +384,8 @@ static int same_path(const Mix *a, int i, const Mix *b, int j) {
          !memcmp(a->raw + a->rows[i].start, b->raw + b->rows[j].start, n);
 }
 int mix_same_rows(const Mix *a, const Mix *b) {
+  if (a->refs && a->refs == b->refs)
+    return 1;
   if (a->count != b->count)
     return 0;
   for (int i = 0; i < a->count; i++)

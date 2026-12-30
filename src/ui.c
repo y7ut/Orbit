@@ -476,9 +476,11 @@ static void classic_touch(int x, int y, int down) {
       int a = roaming() ? grid_at(180, 180, 1) : wall_album(wall);
       field.enabled = 0;
       save_theme();
-      if (slot >= 98)
-        reload_mixes();
-      browse(slot < 49 ? ALL_ALBUMS : slot < 98 ? ARTISTS : PLAYLISTS, a);
+      if (slot >= 98) {
+        start_work(MIX_WALL, -1, -1, -1, -1);
+        return;
+      }
+      browse(slot < 49 ? ALL_ALBUMS : ARTISTS, a);
       speed = 0;
       page = WALL;
     } else if (slot < 196 && lib.count) {
@@ -554,6 +556,8 @@ static void touch(int x, int y, int down) {
   if (page != LIST)
     action = -1;
   if (down && !d.down && !mix_brake) {
+    if (job.op == MIX_PICK || job.op == MIX_WALL)
+      job.cancelled = 1;
     mix_axis = 0;
     mix_brake = page == LIST && mix_view >= 0 && glide_ms;
     glide_ms = 0;
@@ -1040,17 +1044,12 @@ int run(int test) {
       save_volume(0);
       check_wifi();
       int syncing = scanning;
-      if (!sheet) {
-        int mw = wall, ms = scroll;
+      finish_work(0);
+      if (!sheet && !job.op) {
         apply_scan();
         if (syncing && !scanning && scan_state == 1) {
-          if (shelf == PLAYLISTS)
-            position = wall = mw;
-          reload_mixes();
           glide_ms = 0;
           restore_browse();
-          if (mix_view >= 0)
-            scroll = clip_mix_scroll(ms, list_count());
         }
       }
       if (syncing && !scanning && pending_focus && page == WALL && queue < 0) {
@@ -1136,6 +1135,8 @@ int run(int test) {
       usleep(off ? 30000 : 8000);
     }
   }
+  finish_work(1);
+  stop_stage();
   if (!test)
     save_browse();
   save_volume(1);

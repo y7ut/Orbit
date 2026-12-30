@@ -9,6 +9,7 @@ cat <<'C'
 #include <assert.h>
 #include <sys/wait.h>
 Library lib;
+static unsigned mix_revision;
 static int scan_percent=-1;
 static int wall,index_until,queue=-1,song,order,scan_state,scanning,rescan,view,scroll,dirty,speed;
 static float position;
@@ -38,6 +39,9 @@ cat <<'C'
 // Use this host fixture as the child executable on macOS.
 static const char *test_exe;
 #define execl(path,...) execl(test_exe,__VA_ARGS__)
+static const char *mix_dir(void){return "Playlists";}
+static void publish_mixes(Mixes in){mixes_free(&mixes);mixes=in;mix_revision++;}
+static int clip_mix_scroll(int s,int n){return s;}
 #include "scan.inc"
 #undef execl
 static void update_ui(int n,int start,int rc) {
@@ -69,6 +73,17 @@ int main(int argc,char **argv) {
  puts("PASS automatic and manual sync fork/exec pipe, gesture deferral and completion");
  update_ui(0,0,0);assert(scan_state==1&&!lib.count);
  update_ui(2,1,0);assert(lib.total==2&&field.count==1);
+ begin_stage();
+ for(int j=0;j<500&&!atomic_load(&staged.done);j++)usleep(1000);
+ assert(atomic_load(&staged.done)&&staged.index);
+ FILE *changed=fopen("Playlists/我的收藏.m3u8","wb");
+ assert(changed&&fputs("../new.flac\n",changed)>0&&!fclose(changed));
+ mix_revision++;
+ apply_scan();
+ assert(scanning==-1 && !mixes.items[0].count);
+ for(int j=0;j<500&&scanning;j++){apply_scan();usleep(1000);}
+ assert(!scanning && scan_state==1 && mixes.items[0].count==1);
+ puts("PASS obsolete catalog staging discarded and repeated after playlist edit");
  queue=0;song=1;reset_shuffle();
  update_ui(5200,0,0);assert(song==2&&!strcmp(current()->id,"/2.mp3"));
  order=3;
@@ -85,5 +100,5 @@ int main(int argc,char **argv) {
 }
 C
 } >"$tmp/swap.c"
-clang -fsanitize=address,undefined -I. -I"${SDK:-/tmp/discsdk25}/third_party/fiio_decoder/include" "$tmp/swap.c" -o "$tmp/swap"
-"$tmp/swap"
+clang -fsanitize=address,undefined -I. -I"${SDK:-/tmp/discsdk25}/third_party/fiio_decoder/include" "$tmp/swap.c" playlists.c -o "$tmp/swap"
+(cd "$tmp" && ./swap)

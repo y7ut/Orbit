@@ -64,33 +64,46 @@ static int find_track(Library *l, Track *t, int *idx) {
       }
   return -1;
 }
+#include "scanwork.inc"
 static void apply_scan(void) {
   poll_progress();
   if (!scanning || d.down || speed || page == MATCH || page == PREVIEW)
     return;
-  int rc = 0;
-  if (waitpid(scanning, &rc, WNOHANG) != scanning)
-    return;
-  close_progress();
-  scanning = 0;
-  dirty = 1;
-  scan_state = -1;
-  if (rc) {
-    if(WIFEXITED(rc))scan_state=-WEXITSTATUS(rc);
+  if (scanning > 0) {
+    int rc = 0;
+    if (waitpid(scanning, &rc, WNOHANG) != scanning)
+      return;
+    close_progress();
+    dirty = 1;
+    if (rc) {
+      scanning = 0;
+      scan_state = WIFEXITED(rc) ? -WEXITSTATUS(rc) : -SYNC_READ;
+      return;
+    }
+    begin_stage();
     return;
   }
-  Library incoming = {0}, *l=&incoming;
-  int error=source->catalog(l);
-  if(error){scan_state=-error;return;}
-  if(!reserve_views(l)){
-    free_library(l);
-    scan_state=-SYNC_MEMORY;
+  if (!atomic_load(&staged.done))
+    return;
+  pthread_join(staged.thread, NULL);
+  scanning = 0;
+  dirty = 1;
+  if (staged.revision != mix_revision) {
+    dispose_stage();
+    begin_stage();
+    return;
+  }
+  Library *l = &staged.catalog;
+  if (staged.error || !reserve_views(l)) {
+    scan_state = staged.error ? -staged.error : -SYNC_MEMORY;
+    dispose_stage();
     return;
   }
   {
     int i = 0, q = queue < 0 ? -1 : find_track(l, current(), &i);
     int v = lib.count && view < lib.count ? find_track(l, track(view, 0), NULL)
                                           : -1;
+    int old_wall = wall, old_scroll = scroll;
     int w = lib.count && wall_album(wall)>=0 ? find_track(l, track(wall_album(wall), 0), NULL) : -1;
     if (queue >= 0 && q < 0)
       scan_state = 2;
@@ -124,8 +137,16 @@ static void apply_scan(void) {
       if (changed && queue >= 0 && mix_queue < 0)
         reset_shuffle();
       scroll = lib.count ? clamp(scroll, -108, (length(view) - 3) * 54) : 0;
+      if (shelf == PLAYLISTS)
+        position = wall = old_wall;
+      mix_stage_finish(staged.index, 1);
+      staged.index = NULL;
+      publish_mixes(staged.lists);
+      staged.lists = (Mixes){0};
+      if (mix_view >= 0)
+        scroll = clip_mix_scroll(old_scroll, mixes.items[mix_view].count);
       scan_state = 1;
     }
   }
-  free_library(l);
+  dispose_stage();
 }

@@ -1,3 +1,14 @@
+static int wait_mix_work(void) {
+  for (int i = 0; job.op && i < 5000; i++) {
+    usleep(1000);
+    finish_work(0);
+  }
+  return !job.op;
+}
+static void mix_swipe(int x, int y, int u, int v) {
+  swipe(x, y, u, v);
+  wait_mix_work();
+}
 // Only called with silent output and the explicit validation marker.
 // UI writes go to Playlists beside the test binary, never the card root.
 static int mix_regression(int hardware) {
@@ -9,7 +20,7 @@ static int mix_regression(int hardware) {
           !strcmp(mixes.items[wall].file, "深夜驾驶.m3u8") && !elapsed)
     page = WALL;
     save_frame("reopen");
-    swipe(180, 170, 180, 170);
+    mix_swipe(180, 170, 180, 170);
     CHECK(page == LIST && scroll == -27 && queue < 0)
     fprintf(stderr, "Cold process browse B, source A, no track or scroll PASS\n");
     return 0;
@@ -22,12 +33,12 @@ static int mix_regression(int hardware) {
     CHECK(wall_count() == 1)
     browse(ALL_ALBUMS, 0);
     list(0);
-    swipe(245, 44, 245, 44);
+    mix_swipe(245, 44, 245, 44);
     CHECK(!sheet && mixes.items[0].count == length(0) && toast_until > now)
     page = INFO;
     queue = song = 0;
-    swipe(88, 254, 88, 254);
-    swipe(88, 254, 88, 254);
+    mix_swipe(88, 254, 88, 254);
+    mix_swipe(88, 254, 88, 254);
     CHECK(!sheet && mixes.items[0].count == length(0) + 2)
     queue = -1;
     page = WALL;
@@ -54,13 +65,13 @@ static int mix_regression(int hardware) {
     int a = queue;
     CHECK(advance(1, 1) && wait_play(180) && mix_pos == 1 && queue != a)
     page = INFO;
-    swipe(272, 254, 272, 254);
+    mix_swipe(272, 254, 272, 254);
     CHECK(page == LIST && mix_view == 0)
-    swipe(200, 180, 90, 180);
+    mix_swipe(200, 180, 90, 180);
     CHECK(action == 1)
-    swipe(305, 180, 305, 180);
+    mix_swipe(305, 180, 305, 180);
     CHECK(sheet == 2)
-    swipe(230, 225, 230, 225);
+    mix_swipe(230, 225, 230, 225);
     CHECK(detached && status == PLAYING)
     CHECK(advance(1, 1) && wait_play(200) && mix_pos == 1 && !detached)
     order = 1;
@@ -72,6 +83,7 @@ static int mix_regression(int hardware) {
     CHECK(advance(1, 1) && wait_play(190) && mix_pos != 0)
     int old_count = mixes.items[0].count, old_a = queue, old_t = song;
     edit_mix(0, mix_pos);
+    CHECK(wait_mix_work())
     CHECK(detached && mixes.items[0].count == old_count - 1)
     int progress = elapsed;
     usleep(240000);
@@ -95,22 +107,22 @@ static int mix_regression(int hardware) {
     return 0;
   }
   page = WALL;
-  swipe(180, 37, 180, 37);
+  mix_swipe(180, 37, 180, 37);
   CHECK(page == MENU)
   save_frame("menu-top");
-  swipe(180, 240, 180, 90);
+  mix_swipe(180, 240, 180, 90);
   CHECK(page == MENU && menu_scroll == 116)
   save_frame("menu-bottom");
-  swipe(180, 215, 180, 215);
+  mix_swipe(180, 215, 180, 215);
   CHECK(page == SETTINGS)
   save_frame("settings");
-  swipe(180, 40, 180, 40);
+  mix_swipe(180, 40, 180, 40);
   CHECK(page == WALL)
-  swipe(180, 37, 180, 37);
+  mix_swipe(180, 37, 180, 37);
   CHECK(page == MENU)
-  swipe(180, 90, 180, 240);
+  mix_swipe(180, 90, 180, 240);
   CHECK(!menu_scroll)
-  swipe(180, 238, 180, 238);
+  mix_swipe(180, 238, 180, 238);
   CHECK(shelf == PLAYLISTS && page == WALL)
   save_frame("empty-wall");
   for (int j = 0; j < 3; j++) {
@@ -120,24 +132,24 @@ static int mix_regression(int hardware) {
   }
   browse(ALL_ALBUMS, 0);
   list(0);
-  swipe(245, 44, 245, 44);
+  mix_swipe(245, 44, 245, 44);
   CHECK(sheet == 1)
   save_frame("picker");
-  swipe(180, 164, 180, 164);
+  mix_swipe(180, 164, 180, 164);
   CHECK(!sheet && mixes.items[1].count == length(0))
-  swipe(200, 180, 90, 180);
+  mix_swipe(200, 180, 90, 180);
   CHECK(action >= 0)
   save_frame("add");
-  swipe(303, 180, 303, 180);
+  mix_swipe(303, 180, 303, 180);
   CHECK(sheet == 1)
-  swipe(180, 121, 180, 121);
+  mix_swipe(180, 121, 180, 121);
   CHECK(mixes.items[0].count == 1)
   page = INFO;
   queue = 1;
   song = 0;
-  swipe(88, 254, 88, 254);
+  mix_swipe(88, 254, 88, 254);
   CHECK(sheet == 1)
-  swipe(180, 121, 180, 121);
+  mix_swipe(180, 121, 180, 121);
   CHECK(mixes.items[0].count == 2)
   for (int j = 0; j < 3; j++) {
     Mix *m = &mixes.items[j];
@@ -158,11 +170,11 @@ static int mix_regression(int hardware) {
     now += 30;
   }
   save_frame("mix");
-  swipe(180, 170, 180, 170);
+  mix_swipe(180, 170, 180, 170);
   CHECK(page == LIST && mix_view == 0)
   CHECK(scroll == -27 && row_at(350) == -1)
-  swipe(180, 350, 180, 350);
-  swipe(180, 350, 125, 350);
+  mix_swipe(180, 350, 180, 350);
+  mix_swipe(180, 350, 125, 350);
   touch(180, 350, 1);
   now += 600;
   row_hold();
@@ -175,15 +187,19 @@ static int mix_regression(int hardware) {
   touch(180, 153, 0);
   CHECK(!sheet && action == 1)
   save_frame("remove");
-  swipe(305, 153, 305, 153);
+  mix_swipe(305, 153, 305, 153);
   CHECK(sheet == 2)
   save_frame("confirm");
-  swipe(130, 225, 130, 225);
+  mix_swipe(130, 225, 130, 225);
   CHECK(!sheet && mixes.items[0].count == 9)
-  swipe(200, 153, 90, 153);
-  swipe(305, 153, 305, 153);
+  mix_swipe(200, 153, 90, 153);
+  mix_swipe(305, 153, 305, 153);
   CHECK(sheet == 2)
   swipe(230, 225, 230, 225);
+  CHECK(job.op == MIX_WRITE)
+  swipe(200, 153, 90, 153);
+  swipe(305, 153, 305, 153);
+  CHECK(!sheet && wait_mix_work() && action < 0)
   CHECK(!sheet && mixes.items[0].count == 8 && mixes.items[0].rows[7].a == 1 &&
         toast_until > now)
   save_frame("removed");
@@ -205,7 +221,7 @@ static int mix_regression(int hardware) {
   song = mixes.items[0].rows[7].t;
   page = INFO;
   save_frame("source");
-  swipe(272, 254, 272, 254);
+  mix_swipe(272, 254, 272, 254);
   CHECK(page == LIST && mix_view == 0 && row_at(180) == 7)
   save_frame("source-list");
   page = INFO;
@@ -223,10 +239,10 @@ static int mix_regression(int hardware) {
   FILE *missing = fopen("Playlists/上班通勤.m3u8", "a");
   CHECK(missing && fputs("../missing-orbit-test.flac\n", missing) >= 0 && !fclose(missing))
   page = INFO;
-  swipe(88, 254, 88, 254);
+  mix_swipe(88, 254, 88, 254);
   CHECK(sheet == 1 && mixes.items[2].count == 9 && mixes.items[2].valid == 8)
   save_frame("valid-count");
-  swipe(180, 294, 180, 294);
+  mix_swipe(180, 294, 180, 294);
   CHECK(!sheet)
   reload_mixes();
   CHECK(remaining == left && !memcmp(saved, bag, left * sizeof *saved))
@@ -243,7 +259,7 @@ static int mix_regression(int hardware) {
   page = WALL;
   mix_list(1);
   CHECK(scroll == -27)
-  swipe(180, 250, 187, 118);
+  mix_swipe(180, 250, 187, 118);
   CHECK(glide_ms && scroll == 105)
   now += 45;
   coast_mix();
@@ -254,17 +270,31 @@ static int mix_regression(int hardware) {
   row_hold();
   touch(180, 180, 0);
   CHECK(!glide_ms && !sheet && action < 0 && scroll == stopped && queue == -1)
-  swipe(180, 220, 184, 150);
+  mix_swipe(180, 220, 184, 150);
   now += 600;
   coast_mix();
   CHECK(!glide_ms && (scroll+27)%54 == 0)
-  swipe(210, 153, 100, 153);
+  mix_swipe(210, 153, 100, 153);
   CHECK(action >= 0)
-  swipe(110, 153, 220, 153);
+  mix_swipe(110, 153, 220, 153);
   CHECK(action < 0 && page == LIST)
-  swipe(110, 153, 220, 153);
+  mix_swipe(110, 153, 220, 153);
   CHECK(page == WALL)
   save_frame("restore");
+  // Check cancellation on new input and reuse on the next request.
+  MixRow *keep = mixes.items[0].rows;
+  queue = song = 0;
+  page = INFO;
+  choose(0, 0);
+  CHECK(job.op == MIX_PICK)
+  touch(180, 200, 1);
+  touch(180, 200, 0);
+  CHECK(wait_mix_work() && !sheet && mixes.items[0].rows == keep)
+  choose(0, 0);
+  CHECK(wait_mix_work() && sheet == 1 && mixes.items[0].rows == keep)
+  mix_swipe(180, 294, 180, 294);
+  CHECK(!sheet)
+  fprintf(stderr, "Async cancellation, reload and immutable row reuse PASS\n");
   fprintf(stderr, "Independent source and browse, inertia, brake, snap, swipe PASS\n");
   fprintf(stderr, "Playlist shuffle picker, cancel, reload and history PASS\n");
   fprintf(stderr, "Menu scroll, empty wall, picker, album, song, duplicate, "

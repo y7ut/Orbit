@@ -17,7 +17,8 @@ static int mix_find(const char *name) {
 }
 // Re-resolve all positions after indexing. No pointers into the old catalog
 // survive.
-static int reload_mixes(void) {
+static unsigned mix_revision;
+static void publish_mixes(Mixes incoming) {
   char q[256] = "", v[256] = "", w[256] = "";
   if (mix_queue >= 0)
     strcpy(q, mixes.items[mix_queue].file);
@@ -26,11 +27,9 @@ static int reload_mixes(void) {
   if (shelf == PLAYLISTS && mixes.count)
     strcpy(w, mixes.items[wrap(wall, mixes.count)].file);
   Mixes old = mixes;
-  mixes = (Mixes){0};
+  mixes = incoming;
+  mix_revision++;
   const Mix *prior = mix_queue < 0 ? NULL : &old.items[mix_queue];
-  int ok = mixes_load(&mixes, mix_dir());
-  if (!ok)
-    notify("部分列表读取失败");
   mix_queue = mix_find(q);
   mix_view = mix_find(v);
   if (*q && mix_queue < 0)
@@ -54,8 +53,16 @@ static int reload_mixes(void) {
   if (*v && mix_view < 0 && page == LIST)
     page = WALL;
   action = -1;
+}
+static int reload_mixes(void) {
+  Mixes incoming = {0};
+  int ok = mixes_snapshot(&incoming, &mixes) && mixes_load(&incoming, mix_dir());
+  if (!ok)
+    notify("部分列表读取失败");
+  publish_mixes(incoming);
   return ok;
 }
+#include "mixwork.inc"
 static int list_count(void) {
   return mix_view >= 0 ? mixes.items[mix_view].count : length(view);
 }
@@ -105,8 +112,9 @@ static void queue_list(void) {
 }
 static void edit_mix(int id, int remove_row);
 static void choose(int a, int t) {
-  if (!reload_mixes())
-    return;
+  start_work(MIX_PICK, a, t, -1, -1);
+}
+static void choose_loaded(int a, int t) {
   if (!mixes.count) {
     notify("请在电脑上创建播放列表");
     return;
@@ -124,14 +132,14 @@ static void choose(int a, int t) {
 static void edit_mix(int id, int remove_row) {
   Mix *m = &mixes.items[id];
   int extra = remove_row >= 0 ? 0 : target_t < 0 ? length(target_a) : 1;
-  if (id == mix_queue && !reserve_shuffle(m->count + extra + 1)) {
+  if (!reserve_shuffle(m->count + extra + 1)) {
     notify("内存不足");
     return;
   }
-  if (!mix_edit(m, mix_dir(), remove_row, target_a, target_t)) {
-    notify("写入失败，请检查列表");
-    return;
-  }
+  start_work(MIX_WRITE, target_a, target_t, id, remove_row);
+}
+static void edited_mix(int id, int remove_row) {
+  Mix *m = &mixes.items[id];
   if (id == mix_queue) {
     if (remove_row >= 0) {
       if (remove_row < mix_pos)
@@ -144,7 +152,10 @@ static void edit_mix(int id, int remove_row) {
   char msg[360];
   if (remove_row >= 0) {
     snprintf(msg, sizeof msg, "已从「%s」移除", m->name);
-    scroll = clip_mix_scroll(scroll, m->count);
+    if (page == LIST && mix_view == id) {
+      action = -1;
+      scroll = clip_mix_scroll(scroll, m->count);
+    }
   } else
     snprintf(msg, sizeof msg, "已添加至「%s」", m->name);
   notify(msg);
@@ -238,6 +249,11 @@ static void row_touch(int x, int y, int dx, int horizontal, int dt) {
               30, 140);
     if (i == old && abs(x - button) <= 26) {
       if (mix_view >= 0) {
+        // A pending removal can shift this exact row before confirmation.
+        if (job.op == MIX_WRITE) {
+          notify("正在更新播放列表");
+          return;
+        }
         toast_until = 0;
         sheet = 2;
         target_t = i;

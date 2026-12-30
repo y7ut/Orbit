@@ -1,5 +1,6 @@
 #include "playlists.h"
 #include <assert.h>
+#include <utime.h>
 Library lib;
 static const char dir[] = "Playlists";
 static void put(const char *s) {
@@ -31,6 +32,25 @@ int main(void) {
                  "Music/夜.mp3\n/tmp/sdcard/Music/海 岸.flac"));
   assert(mix_edit(m, dir, -1, 0, 1) && m->count == 5);
   assert(!mix_edit(m, "absent", -1, 0, 1) && m->count == 5);
+  put("/Other/A.ogg\n");
+  const char *path = "Playlists/我的收藏.m3u8";
+  struct utimbuf stamp = {1600000000,1600000000};
+  assert(!utime(path,&stamp) && mixes_load(&s,dir));
+  Mixes previous;
+  assert(mixes_snapshot(&previous,&s) && mixes_load(&s,dir));
+  assert(s.items[0].rows==previous.items[0].rows && mixes_current(&s,dir));
+  put("/Other/B.ogg\n");
+  assert(!utime(path,&stamp) && !mixes_current(&s,dir));
+  assert(mixes_load(&s,dir) && !s.items[0].valid && previous.items[0].valid);
+  assert(!mix_edit(previous.items,dir,0,0,0));
+  strcpy(tracks[2].id, "/tmp/sdcard/Other/B.ogg");
+  mix_index_clear();
+  assert(mixes_load(&s,dir) && s.items[0].valid);
+  assert(!mix_edit(previous.items,dir,-1,0,0));
+  mixes_free(&previous);
+  strcpy(tracks[2].id, "/tmp/sdcard/Other/A.ogg");
+  mix_index_clear();
+  puts("PASS immutable reuse, same size/mtime edit, stale snapshot, catalog replacement");
   put("\xff\xff");
   assert(!mixes_load(&s, dir) && s.count == 0);
   assert(!unlink("Playlists/我的收藏.m3u8") && mixes_load(&s, dir) &&
