@@ -17,7 +17,7 @@ static int mix_find(const char *name) {
 }
 // Re-resolve all positions after indexing. No pointers into the old catalog
 // survive.
-static void reload_mixes(void) {
+static int reload_mixes(void) {
   char q[256] = "", v[256] = "", w[256] = "";
   if (mix_queue >= 0)
     strcpy(q, mixes.items[mix_queue].file);
@@ -28,7 +28,8 @@ static void reload_mixes(void) {
   Mixes old = mixes;
   mixes = (Mixes){0};
   const Mix *prior = mix_queue < 0 ? NULL : &old.items[mix_queue];
-  if (!mixes_load(&mixes, mix_dir()))
+  int ok = mixes_load(&mixes, mix_dir());
+  if (!ok)
     notify("部分列表读取失败");
   mix_queue = mix_find(q);
   mix_view = mix_find(v);
@@ -53,6 +54,7 @@ static void reload_mixes(void) {
   if (*v && mix_view < 0 && page == LIST)
     page = WALL;
   action = -1;
+  return ok;
 }
 static int list_count(void) {
   return mix_view >= 0 ? mixes.items[mix_view].count : length(view);
@@ -101,18 +103,23 @@ static void queue_list(void) {
   else
     list(queue);
 }
+static void edit_mix(int id, int remove_row);
 static void choose(int a, int t) {
-  reload_mixes();
+  if (!reload_mixes())
+    return;
   if (!mixes.count) {
     notify("请在电脑上创建播放列表");
     return;
   }
   toast_until = 0;
-  sheet = 1;
   target_a = a;
   target_t = t;
   choice_scroll = 0;
   action = -1;
+  if (mixes.count == 1)
+    edit_mix(0, -1);
+  else
+    sheet = 1;
 }
 static void edit_mix(int id, int remove_row) {
   Mix *m = &mixes.items[id];

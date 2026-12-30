@@ -2,6 +2,18 @@
 // UI writes go to Playlists beside the test binary, never the card root.
 static int mix_regression(int hardware) {
   CHECK(silent && lib.count >= 8 && length(0) >= 2)
+  if (!hardware && !access(".reopen-check", F_OK)) {
+    restore_session();
+    CHECK(shelf == PLAYLISTS && wall == 1 && queue == -1 && mix_queue == -1)
+    CHECK(!strcmp(saved_browse.source.file, "我的收藏.m3u8") &&
+          !strcmp(mixes.items[wall].file, "深夜驾驶.m3u8") && !elapsed)
+    page = WALL;
+    save_frame("reopen");
+    swipe(180, 170, 180, 170);
+    CHECK(page == LIST && scroll == -27 && queue < 0)
+    fprintf(stderr, "Cold process browse B, source A, no track or scroll PASS\n");
+    return 0;
+  }
   if (!hardware && mixes.count == 1) {
     CHECK(!strcmp(mixes.items[0].name, "我的收藏") && !mixes.items[0].count)
     browse(PLAYLISTS, 0);
@@ -9,6 +21,17 @@ static int mix_regression(int hardware) {
     save_frame("single-default");
     CHECK(wall_count() == 1)
     browse(ALL_ALBUMS, 0);
+    list(0);
+    swipe(245, 44, 245, 44);
+    CHECK(!sheet && mixes.items[0].count == length(0) && toast_until > now)
+    page = INFO;
+    queue = song = 0;
+    swipe(88, 254, 88, 254);
+    swipe(88, 254, 88, 254);
+    CHECK(!sheet && mixes.items[0].count == length(0) + 2)
+    queue = -1;
+    page = WALL;
+    fprintf(stderr, "Single direct album and duplicate track PASS\n");
     // Extra fixtures belong only to the isolated three-list regression.
     const char *fixtures[] = {"Playlists/深夜驾驶.m3u8", "Playlists/上班通勤.m3u8"};
     for (int i = 0; i < 2; i++) {
@@ -208,6 +231,41 @@ static int mix_regression(int hardware) {
   reload_mixes();
   CHECK(remaining == left && !memcmp(saved, bag, left * sizeof *saved))
   CHECK(next(-1, 0) == 7 && next(1, 0) == picked)
+  position = wall = 1;
+  CHECK(save_browse())
+  queue = mix_queue = -1;
+  saved_browse = (BrowseState){0};
+  browse(ALL_ALBUMS, 0);
+  CHECK(load_browse())
+  restore_browse();
+  CHECK(shelf == PLAYLISTS && wall == 1 && queue == -1 && mix_queue == -1 &&
+        !strcmp(saved_browse.source.file, mixes.items[0].file))
+  page = WALL;
+  mix_list(1);
+  CHECK(scroll == -27)
+  swipe(180, 250, 187, 118);
+  CHECK(glide_ms && scroll == 105)
+  now += 45;
+  coast_mix();
+  int stopped = scroll;
+  CHECK(stopped > 105)
+  touch(180, 180, 1);
+  now += 600;
+  row_hold();
+  touch(180, 180, 0);
+  CHECK(!glide_ms && !sheet && action < 0 && scroll == stopped && queue == -1)
+  swipe(180, 220, 184, 150);
+  now += 600;
+  coast_mix();
+  CHECK(!glide_ms && (scroll+27)%54 == 0)
+  swipe(210, 153, 100, 153);
+  CHECK(action >= 0)
+  swipe(110, 153, 220, 153);
+  CHECK(action < 0 && page == LIST)
+  swipe(110, 153, 220, 153);
+  CHECK(page == WALL)
+  save_frame("restore");
+  fprintf(stderr, "Independent source and browse, inertia, brake, snap, swipe PASS\n");
   fprintf(stderr, "Playlist shuffle picker, cancel, reload and history PASS\n");
   fprintf(stderr, "Menu scroll, empty wall, picker, album, song, duplicate, "
                   "hold, cancel, remove, toast, reload PASS\n");

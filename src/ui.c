@@ -265,6 +265,8 @@ static void play_album(int a) {
 #include "roam.inc"
 #include "playback.inc"
 #include "mixqueue.inc"
+#include "browse.inc"
+#include "mixscroll.inc"
 static void settings(void);
 static void setting_action(int, int);
 #include "seek.inc"
@@ -360,6 +362,8 @@ static void classic_touch(int x, int y, int down) {
              abs(dy) > abs(dx)) {
     match_scroll =
         clamp(d.oldscroll - dy, 0, clamp((results - 4) * 60, 0, 1000));
+  } else if (page == LIST && mix_view >= 0 && d.moved) {
+    scroll_mix(dx, dy, down);
   } else if (page == LIST && d.moved && abs(dy) > abs(dx)) {
     action = -1;
     if (list_count())
@@ -408,7 +412,8 @@ static void classic_touch(int x, int y, int down) {
       }
     }
   } else if (page == LIST) {
-    row_touch(x, y, dx, horizontal, dt);
+    if (mix_view < 0 || mix_axis != 1)
+      row_touch(x, y, dx, horizontal, dt);
   } else if (page == WALL && !d.moved) {
     if (y < 62 && abs(x - 180) < 78)
       page = MENU;
@@ -548,7 +553,20 @@ static void touch(int x, int y, int down) {
     menu_scroll = 0;
   if (page != LIST)
     action = -1;
-  if (down && lib.count) pending_focus = 0;
+  if (down && !d.down && !mix_brake) {
+    mix_axis = 0;
+    mix_brake = page == LIST && mix_view >= 0 && glide_ms;
+    glide_ms = 0;
+  }
+  if (mix_brake) {
+    if (!down)
+      mix_brake = 0;
+    return;
+  }
+  if (down && (lib.count || shelf == PLAYLISTS))
+    pending_focus = browse_pending = 0;
+  if (!down)
+    browse_due = now + 850;
   if (page == WALL && roaming())
     grid_input(x, y, down);
   else
@@ -927,6 +945,7 @@ static void inputs(void) {
       down = e.value != 0;
     if (e.type == EV_SYN && e.code == SYN_DROPPED) {
       d = (Touch){0};
+      mix_brake = glide_ms = 0;
       down = 0;
     }
     if (e.type == EV_SYN && e.code == SYN_REPORT && !off)
@@ -945,6 +964,7 @@ static void inputs(void) {
     if (k == DISC_HW_KEY_POWER) {
       off = !off;
       d = (Touch){0};
+      mix_brake = glide_ms = 0;
       down = 0;
       field.vx = field.vy = 0;
       field.returning = 0;
@@ -1008,14 +1028,12 @@ int run(int test) {
     int start = clock_ms(), last = 0, prev = -1, paint = 0;
     dirty = 1;
     srand(time(NULL));
-    load_theme();
-    load_playback();
-    restore_album();
-    pending_focus = !!remembered.directory[0];
+    restore_session();
     refresh();
     render();
     present();
-    warm_audio(lib.count ? track(wall, 0)->rate : 44100);
+    int warm = wall_album(wall);
+    warm_audio(warm >= 0 ? track(warm, 0)->rate : 44100);
     int inactive = 0;
     while (!quit) {
       now = (int)((unsigned)clock_ms() - (unsigned)start) + 1;
@@ -1029,6 +1047,8 @@ int run(int test) {
           if (shelf == PLAYLISTS)
             position = wall = mw;
           reload_mixes();
+          glide_ms = 0;
+          restore_browse();
           if (mix_view >= 0)
             scroll = clip_mix_scroll(ms, list_count());
         }
@@ -1044,7 +1064,12 @@ int run(int test) {
         dirty = 1;
       int was_off = off;
       inputs();
+      coast_mix();
       row_hold();
+      if (browse_due && now >= browse_due && !d.down && !speed) {
+        save_browse();
+        browse_due = 0;
+      }
       tick_hold();
       if (rescan)
         refresh();
@@ -1061,8 +1086,10 @@ int run(int test) {
       if (st != prev) {
         dirty = 1;
         prev = st;
-        if (queue >= 0 && (st == PLAYING || st == ENDED))
+        if (queue >= 0 && (st == PLAYING || st == ENDED)) {
           remember_album();
+          browse_due = now + 850;
+        }
         if (st == ENDED && queue >= 0) {
           if (d.edge || d.seek) d = (Touch){0};
           prev = finish_track();
@@ -1109,6 +1136,8 @@ int run(int test) {
       usleep(off ? 30000 : 8000);
     }
   }
+  if (!test)
+    save_browse();
   save_volume(1);
   match_cancel();
   wifi_stop();

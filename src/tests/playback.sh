@@ -16,7 +16,7 @@ static int scroll,view;
 C
 sed -n '/^static int clamp(/,/^typedef struct {/{ /^typedef struct {/!p; }' ui.c
 cat <<'C'
-typedef struct {int down,x,y,start,when,moved,last,oldscroll;} Touch;
+typedef struct {int down,x,y,start,when,moved,last,oldscroll;float velocity;} Touch;
 static Touch d;
 static int nearest(float f){return (int)floorf(f+.5f);}
 #define background(...)
@@ -35,8 +35,10 @@ static void begin(int a,int i,int reset){
 }
 #include "playback.inc"
 C
-sed -n '1,/^static void mix_list(/{ /^static void mix_list(/!p; }; /^static void choose(/,/^static void row_hold(/{ /^static void row_hold(/!p; }' mixqueue.inc
+sed -n '1,/^static void mix_list(/{ /^static void mix_list(/!p; }; /^static void edit_mix(int id, int remove_row);/,/^static void row_hold(/{ /^static void row_hold(/!p; }' mixqueue.inc
 cat <<'C'
+#include "browse.inc"
+#include "mixscroll.inc"
 #include "tests/queue.inc"
 typedef uint32_t Color;
 static Color screen[SIZE*SIZE],out[SIZE][SIZE+2];
@@ -55,6 +57,19 @@ int main(void){
  strcpy(tracks[3].id,"/music/2/3.flac");
  assert(reserve_artists(3)&&reserve_grid(3)&&reserve_shuffle(5));
  group_artists();shuffle_grid(21);page=COVER;
+ queue=-1;
+ for(int k=0;k<4;k++){
+   field.enabled=k==3;
+   if(k==3)focus_album(2);else browse(k, k==1?1:2);
+   int want=wall_album(wall);
+   assert(save_browse());
+   browse(ALL_ALBUMS,0);field.enabled=0;
+   restore_session();
+   assert(shelf==(k==3?ALL_ALBUMS:k)&&wall_album(wall)==want&&queue==-1);
+   if(k==3)assert(roaming()&&grid_at(180,180,1)==2);
+ }
+ field.enabled=0;
+ puts("PASS classic, artists, discography, roam cold restore");
  browse(DISCOGRAPHY,0);artist_queue=1;
  begin(0,1,1);assert(advance(1,1)&&queue==2&&!song&&wall==1);
  assert(advance(-1,0)&&queue==0&&song==1&&wall==0);

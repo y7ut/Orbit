@@ -25,7 +25,7 @@ static void setting_action(int x,int y){abort();}
 C
 sed -n '/^static enum Page/,/^static float position/p; /^static int wrap/p' ui.c
 echo 'typedef struct {'
-sed -n '/^  int down, x, y, last/,/^  if (d.seek) {$/p' ui.c | sed '$d;s/classic_touch(/touch(/;/playback.inc/d;/mixqueue.inc/d;/^static void play_album(/,/^#include "roam.inc"/d'
+sed -n '/^  int down, x, y, last/,/^  if (d.seek) {$/p' ui.c | sed '$d;s/classic_touch(/touch(/;/playback.inc/d;/mixqueue.inc/d;/browse.inc/d;/mixscroll.inc/d;/^static void play_album(/,/^#include "roam.inc"/d'
 cat <<'C'
   if (page == WALL && lib.count && d.moved)
     drag_wall(x, y, dx, dy, delta, down);
