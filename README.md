@@ -2,7 +2,7 @@
 
 本地 Git 开发仓库，从 Beta 0.6.3 开始。当前版本见 [VERSION](VERSION)。
 
-[完整交互原型](prototype/prototype.html) · [漫游](prototype/prototype.html#roam) · [歌词](prototype/prototype.html#lyrics) · [开发与发布流程](Agent.md) · [变更日志](CHANGELOG.md) · [蓝牙耳机输出计划](docs/bluetooth.md)
+[完整交互原型](prototype/prototype.html) · [漫游](prototype/prototype.html#roam) · [歌词](prototype/prototype.html#lyrics) · [开发与发布流程](Agent.md) · [变更日志](CHANGELOG.md) · [蓝牙耳机输出计划](docs/bluetooth.md) · [0.7.x 计划](docs/roadmap-0.7.md) · [音频调研 issue](docs/audio-transitions.md)
 
 原生 C 播放器面向 DISC v273，360 × 360 圆屏。仅从系统数据库同步曲目，支持本地播放、艺术家、无限漫游、同步歌词与手动匹配。安装包解压到 TF 卡 apps 下，用 DISC 打开对应目录的 app.json。升级前备份设置与歌词。
 
