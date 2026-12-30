@@ -211,6 +211,7 @@ header div{flex-wrap:wrap;justify-content:center}
 #volumeHUD{position:absolute;top:138px;left:138px;width:84px;height:84px;pointer-events:none;z-index:25;border-radius:50%;background:color-mix(in srgb,var(--paper) 68%,#101014);color:var(--ink);box-shadow:0 2px 8px #0003}
 #volumeHUD svg{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:currentColor}
 #volumeHUD output{position:absolute;inset:0;display:grid;place-items:center;font:600 29px/1 system-ui;font-variant-numeric:tabular-nums;letter-spacing:-.04em}
+#boundary,#endArtist{border-bottom:1px solid currentColor}
 </style>
 <header><b><i></i>Orbit</b><small>BETA 0.6.4　 /　 SNOWSKY DISC</small><div><select id="rotation" aria-label="模拟系统屏幕方向"><option value="0">方向 0°</option><option value="90">90°</option><option value="180">180°</option><option value="270">270°</option></select><select id="network" aria-label="模拟歌词网络"><option value="off">模拟离线</option><option value="on">模拟在线</option><option value="none">无匹配结果</option></select><button id="volumeToggle" aria-controls="volumeHUD" aria-expanded="false">显示音量</button><button id="lock">熄屏</button><button id="scale">360 px</button><select id="size" aria-label="模拟本地专辑数量"></select></div></header>
 <main>
@@ -602,12 +603,13 @@ const orderIcons=[
  'M3 6h2c6 0 7 12 13 12h3m-4-4 4 4-4 4M3 18h2q3 0 5-4m4-5q2-3 4-3h3m-4-4 4 4-4 4'
 ]
 let order=0,historyTracks=[],future=[],controlsOpen=false,holdTimer
-let listAlbum,listOrigin=0
+let listAlbum,listOrigin=0,artistQueue=null
 const isCurrentAlbum=a=>active?.index===a.index
 // Only the last played album and order survive reload, never the queue or clock.
 let remembered=''
 const albumKey=a=>a.index+'/'+a.name
 function remember(played=false){
+ if(location.hash==='#artist-order')return
  if(played)remembered=albumKey(active)
  try{localStorage.setItem('orbit063.playback',JSON.stringify({order,album:remembered}))}catch{}
 }
@@ -628,20 +630,33 @@ try{
 function playCover(){
  if(shelf==='artists')return
  const album=item()
+ artistQueue=shelf==='detail'?person.records:null
  if(!started||!isCurrentAlbum(album)||elapsed>=current().duration){
   active=album
   return playAt(0)
  }
  started=playing=true;mode=0;show(3)
 }
-function playAt(t){
+function playAt(t,records=shelf==='detail'?person.records:null){
+ artistQueue=records?.includes(active)?records:null
  track=t;elapsed=0;remember(true);started=playing=true;mode=0
  historyTracks=[];future=[];show(3)
 }
 function skip(delta,auto=false){
  const n=tracks.length
  if(order===0&&(track+delta<0||track+delta>=n)){
-  active=library[mod(active.index+delta,library.length)]
+  if(auto&&delta>0&&artistQueue?.at(-1)===active){
+   playing=false
+   elapsed=current().duration
+   if(page===3){updatePlay();tick()}
+   else if(page===1)paintList()
+   else if(page===4)show(4)
+   return
+  }
+  const sequence=artistQueue||library
+  const slot=mod(sequence.indexOf(active)+delta,sequence.length)
+  active=sequence[slot]
+  if(page===3&&!drag&&shelf==='detail'&&feed===artistQueue)pos=goal=slot
   if(page>=3&&!drag&&shelf==='albums')focusAlbum(active)
  }
  if(order===3){
@@ -735,7 +750,7 @@ function paintLyrics(){
 }
 function paintList(){
  const selected=started&&isCurrentAlbum(listAlbum)&&elapsed<current().duration?track:-1
- $('playAlbum').innerHTML=svg('play')+(selected<0?'播放专辑':playing?'返回播放页':'继续播放')
+ $('playAlbum').innerHTML=svg('play')+(selected<0||elapsed>=current().duration?'播放专辑':playing?'返回播放页':'继续播放')
  ;[...$('detail').children].forEach((row,i)=>{
   row.classList.toggle('active',i===selected)
   row.firstChild.innerHTML=i===selected?svg('wave'):String(i+1).padStart(2,'0')
@@ -748,17 +763,19 @@ function renderList(){
   return '<button class="row"><span></span><div>'+s.title+'</div><span>'+fmt(s.duration)+'</span></button>'
  }).join('')+'</div>'
  $('playAlbum').onclick=()=>{
+  if(listOrigin!==3)artistQueue=shelf==='detail'?person.records:null
   if(started&&isCurrentAlbum(a)&&elapsed<current().duration){
    playing=true;mode=0;show(3);return
   }
-  active=a;playAt(0)
+  active=a;playAt(0,listOrigin===3?artistQueue:undefined)
  }
  const list=$('detail')
  ;[...list.children].forEach((b,i)=>b.onclick=()=>{
+  if(listOrigin!==3)artistQueue=shelf==='detail'?person.records:null
   if(started&&isCurrentAlbum(a)&&i===track&&elapsed<current().duration){
    mode=0;show(3);return
   }
-  active=a;playAt(i)
+  active=a;playAt(i,listOrigin===3?artistQueue:undefined)
  })
  function insetRows(){
   for(const [index,row] of [...list.children].entries()){
@@ -982,6 +999,11 @@ function show(p,visible=false){
   5:'右滑返回歌词',
   6:'点「使用此歌词」保存到本次演示 · 右滑返回候选列表'
  }[p]
+ if(p===3&&location.hash==='#artist-order'&&artistQueue){
+  $('hint').innerHTML=active.artist+' · 第 '+(artistQueue.indexOf(active)+1)+' / '+artistQueue.length+' 张 · 第 '+(track+1)+' 首　<button id="boundary">重试跨专辑</button>　<button id="endArtist">试播完停止</button>'
+  $('boundary').onclick=()=>previewBoundary(false)
+  $('endArtist').onclick=()=>previewBoundary(true)
+ }
  if(p===0&&inField){
   $('hint').innerHTML='任意方向拨动 · 轻点播放 · 长按松手看曲目<br><span>点顶部箭头或从箭头下拉打开菜单</span>'
   field.vx=field.vy=0
@@ -999,7 +1021,7 @@ function show(p,visible=false){
   view.insertAdjacentHTML('beforeend',count?'<div id="art"></div><div id="info"></div><div id="wheel"></div><div hidden id="index"><svg viewBox="0 0 360 360"></svg></div>':'<div id="blank">暂无本地音乐</div>')
   layout();wallSync()
  }else{
-  view.insertAdjacentHTML('beforeend',`<div id="sources"><button id="now" ${active?'':'disabled'}>${active?image({...current(),name:''})+'<span>'+(playing?'正在播放':'已暂停')+'<small>'+current().title+'</small></span>':'暂无播放记录'}</button><button id="local">${inField?'回到经典':'我的音乐'}</button><button id="people">艺术家</button><button id="toRoam" ${count?'':'disabled'}>${inField?'漫游设置':'进入漫游'}</button><button id="scan">设置</button><button id="exit">退出 Orbit</button></div>`)
+  view.insertAdjacentHTML('beforeend',`<div id="sources"><button id="now" ${active?'':'disabled'}>${active?image({...current(),name:''})+'<span>'+(playing?'正在播放':elapsed>=current().duration?'已播完':'已暂停')+'<small>'+current().title+'</small></span>':'暂无播放记录'}</button><button id="local">${inField?'回到经典':'我的音乐'}</button><button id="people">艺术家</button><button id="toRoam" ${count?'':'disabled'}>${inField?'漫游设置':'进入漫游'}</button><button id="scan">设置</button><button id="exit">退出 Orbit</button></div>`)
   $('now').onclick=()=>{mode=0;show(3)}
   $('local').onclick=()=>switchWall(false)
   $('toRoam').onclick=()=>{
@@ -1026,7 +1048,7 @@ function show(p,visible=false){
 }
 function reset(){
  controlsOpen=false;readVolume();hideVolume()
- active=null;started=playing=false;track=elapsed=pos=goal=mode=0;historyTracks=[];future=[];count=+$('size').value;rebuild()
+ artistQueue=null;active=null;started=playing=false;track=elapsed=pos=goal=mode=0;historyTracks=[];future=[];count=+$('size').value;rebuild()
  const a=library.find(item=>albumKey(item)===remembered)
  if(a)focusAlbum(a)
  show(0)
@@ -1036,7 +1058,7 @@ $('size').onchange=reset
 const rim=$('rim')
 let rotation=0
 $('rotation').onchange=e=>{
- rotation=Number(e.target.value)
+ rotation=(360-Number(e.target.value))%360
  screenEl.style.rotate=rotation+'deg'
 }
 function point(e){
@@ -1244,11 +1266,23 @@ setInterval(()=>{
  elapsed+=dt
  while(elapsed>=current().duration){
   const rest=elapsed-current().duration
-  skip(1,true);elapsed=rest
+  skip(1,true)
+  if(!playing)break
+  elapsed=rest
  }
  if(!screenEl.classList.contains('asleep'))tick()
 },48)
+function previewBoundary(last){
+ pos=goal=0;shelf='albums';feed=library;count=library.length
+ changeShelf('detail')
+ pos=goal=last?feed.length-1:feed.length-2
+ active=item();order=0;controlsOpen=true;playAt(tracks.length-1)
+ elapsed=current().duration-4
+}
 function openPreview(){
+ if(location.hash==='#artist-order'&&library.length===49){
+  previewBoundary(false);return
+ }
  hideVolume()
  if(location.hash==='#volume'&&library.length){
   active=anchor();track=1;started=true;playing=false;controlsOpen=false;mode=0
@@ -1269,7 +1303,7 @@ function openPreview(){
  }else switchWall(location.hash==='#roam')
 }
 window.onhashchange=openPreview
-if(['#lyrics','#seek','#volume'].includes(location.hash))openPreview()
+if(['#lyrics','#seek','#volume','#artist-order'].includes(location.hash))openPreview()
 else show(0)
 </script>
 </html>
