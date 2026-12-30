@@ -60,7 +60,7 @@ img{box-shadow:0 4px 10px #0002}
 .top{height:46px;top:14px;min-width:132px;font-size:16px;font-weight:500}
 .top .down{width:13px;height:10px;opacity:.84;margin-top:2px}
 #now img{width:38px;border-radius:6px}
-#now span{display:grid;text-align:left;gap:3px;font-weight:550}
+#now span{display:grid;text-align:left;gap:3px;font-weight:400}
 #now small{color:inherit;opacity:.8;font:14px -apple-system,sans-serif;letter-spacing:0}
 #wheel{pointer-events:none}
 #index{position:absolute;z-index:8;top:155px;left:119px;width:122px;padding:10px;font:600 17px Menlo,monospace}
@@ -205,16 +205,16 @@ header div{flex-wrap:wrap;justify-content:center}
 #volumeHUD svg{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:currentColor}
 #volumeHUD output{position:absolute;inset:0;display:grid;place-items:center;font:600 29px/1 system-ui;font-variant-numeric:tabular-nums;letter-spacing:-.04em}
 #boundary,#endArtist{border-bottom:1px solid currentColor}
-#view:has(#sources) .top,#prefs.menu #close{font-size:19px;height:50px;top:10px}
+#view:has(#sources) .top,#prefs.menu #close{font-size:17px;font-weight:400;height:50px;top:10px}
 #prefs.menu #close{position:absolute;border:0}
 .menuScroll{position:absolute;inset:60px 0 31px;overflow-y:auto;scrollbar-width:none;overscroll-behavior:contain;touch-action:pan-y;padding:9px 0 14px}
-.menuScroll>button,.menuScroll>div{width:100%;height:49px;display:flex;align-items:center;justify-content:center;position:relative;gap:12px;font-size:21px}
+.menuScroll>button,.menuScroll>div{width:100%;height:49px;display:flex;align-items:center;justify-content:center;position:relative;gap:12px;font-size:18px;font-weight:400}
 .menuScroll>:not(:first-child):before{content:"";position:absolute;top:0;width:204px;height:1px;background:currentColor;opacity:.13}
-#sources #now{height:56px;padding:0 81px;font-size:19px}
+#sources #now{height:56px;padding:0 81px;font-size:17px}
 #sources #now small{font-size:15px}
 #settingsList{padding-bottom:10px}
-#prefs .menuScroll>button,#prefs .menuScroll>div{font-size:20px;height:50px}
-#prefs .menuScroll div button{width:50px;height:50px}
+#prefs .menuScroll>button,#prefs .menuScroll>div{height:50px}
+#prefs .menuScroll div button{width:50px;height:50px;font-size:20px;font-weight:400}
 #prefs #leave{color:#f6b29b}
 #sources{bottom:15px;padding:1px 0 35px}
 .menuScroll:is(.moreAbove,.moreBelow){mask:linear-gradient(var(--topEdge,#000),#000 36px,#000 calc(100% - 38px),var(--bottomEdge,#000))}
