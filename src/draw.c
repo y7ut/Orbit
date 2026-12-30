@@ -23,14 +23,7 @@ static inline void point(int x, int y, Color c, int alpha) {
   Color *p = screen + 360 * y + x;
   *p = blend(*p, c, alpha);
 }
-void pill(int x, int y, int w, int h, int r, Color color, int alpha) {
-  for (int i = -h / 2; i < h / 2; i++) {
-    int dy = abs(i) - h / 2 + r;
-    int edge = w / 2 - (dy > 0 ? r - (int)sqrtf(r * r - dy * dy) : 0);
-    for (int j = -edge; j < edge; j++)
-      point(x + j, y + i, color, alpha);
-  }
-}
+#include "edges.inc"
 // Measure in pixels, keeping UTF-8 sequences and words intact when wrapping.
 static unsigned next_code(const unsigned char **cursor) {
   const unsigned char *p = *cursor;
@@ -143,7 +136,12 @@ static void draw_cover(int album, int x, int y, int size, float angle,
   int exact = side == THUMB && size == THUMB && !angle;
   int c = cosf(angle) * 360 * 65536 / size,
       s = sinf(angle) * 360 * 65536 / size;
-  int bound = size * 0.73f + 1;
+  float extent=(fabsf(cosf(angle))+fabsf(sinf(angle)))*size;
+  int bound=(int)(extent*(wall?.59f:.5f))+2;
+  // A full-opacity centre can copy/sample long interior runs without
+  // evaluating the distance field, outline and shadow for every pixel.
+  int plain=alpha==256 && !tiles && radius;
+  int pad=radius+3, span=360-2*pad;
   for (int j = y - bound; j <= y + bound; j++) {
     if ((unsigned)j >= 360)
       continue;
@@ -152,22 +150,40 @@ static void draw_cover(int album, int x, int y, int size, float angle,
         v = (j - y) * c - (left - x) * s + (180 << 16) + (c-s)/2;
     for (int i = left; i < 360 && i <= x + bound; i++, u += c, v -= s) {
       int a = u >> 16, b = v >> 16;
-      if ((unsigned)a >= 360 || (unsigned)b >= 360) {
-        if (wall) {
-          int dx = abs(a - 180) - 164, dy = abs(b - 190) - 164;
-          dx = dx > 0 ? dx : 0;
-          dy = dy > 0 ? dy : 0;
-          int falloff = 1444 - dx * dx - dy * dy;
-          if (falloff > 0)
-            point(i, j, 0, falloff * falloff / 36000);
+      if (plain && (unsigned)(a-pad)<(unsigned)span &&
+          (unsigned)(b-pad)<(unsigned)span) {
+        Color *out=screen+j*360;
+        if (exact) {
+          int end=x+TILE-(pad*THUMB+359)/360;
+          if (end>360) end=360;
+          if (end>i) {
+            memcpy(out+i,pic+(j-y+TILE)*THUMB+(i-x+TILE),(end-i)*sizeof(Color));
+            u+=(end-i-1)*c;
+            i=end-1;
+            continue;
+          }
+        } else {
+          do {
+            out[i++]=sample_cover(pic,side,u,v);
+            u+=c; v-=s;
+          } while (i<360 && i<=x+bound &&
+                   (unsigned)((u>>16)-pad)<(unsigned)span &&
+                   (unsigned)((v>>16)-pad)<(unsigned)span);
+          i--; u-=c; v+=s;
+          continue;
         }
+      }
+      int weight=256, line=0;
+      if ((unsigned)(a+2)>=364 || (unsigned)(b+2)>=364) {
+        if (wall) shadow_pixel(i,j,a,b,radius);
         continue;
       }
-      if (radius) {
-        int dx = abs(a - 180) - 180 + radius, dy = abs(b - 180) - 180 + radius;
-        if (dx > 0 && dy > 0 && dx * dx + dy * dy > radius * radius)
-          continue;
-      }
+      if (radius && ((unsigned)(a-pad)>=(unsigned)span ||
+                     (unsigned)(b-pad)>=(unsigned)span)) {
+        weight=sleeve_alpha(u,v,radius,size,&line);
+        if (wall && weight<256) shadow_pixel(i,j,a,b,radius);
+        if (!weight) continue;
+      } else if ((unsigned)a>=360 || (unsigned)b>=360) continue;
       Color sample;
       if (tiles && !panel) {
         // Two portrait crops, a portrait plus two squares, or four squares.
@@ -197,20 +213,14 @@ static void draw_cover(int album, int x, int y, int size, float angle,
         if (panel && (abs(a-180)<2 || ((n==4 || (n==3 && a>=180)) && abs(b-180)<2)))
           sample=paper;
       }
-      if (wall) {
-        int dx = abs(a - 180) - 164, dy = abs(b - 180) - 164;
-        dx = dx > 0 ? dx : 0;
-        dy = dy > 0 ? dy : 0;
-        if (dx * dx + dy * dy >= 196) {
-          int diff =
-              abs((int)(sample >> 16) - (int)(paper >> 16)) +
-              abs((int)((sample >> 8) & 255) - (int)((paper >> 8) & 255)) +
-              abs((int)(sample & 255) - (int)(paper & 255));
-          if (diff < 120)
-            sample = blend(sample, ink, (120 - diff) / 2);
-        }
+      if (wall && line) {
+        int diff=abs((int)(sample>>16)-(int)(paper>>16))+
+                 abs((int)((sample>>8)&255)-(int)((paper>>8)&255))+
+                 abs((int)(sample&255)-(int)(paper&255));
+        if (diff<120) sample=blend(sample,ink,(120-diff)*line/1024);
       }
-      screen[j * 360 + i] = blend(screen[j * 360 + i], sample, alpha);
+      Color *dst=screen+j*360+i;
+      *dst=blend(*dst,sample,alpha*weight>>8);
     }
   }
 }
@@ -250,30 +260,18 @@ void volume_overlay(int value, int limit) {
   label(180, 180, 60, value >= 100 ? 24 : 29, 0, 256, "%d", value);
   ink = saved;
 }
-void dial(float fraction) {
-  for (int i = 0; i < 1080; i++) {
-    float a = i * (2 * M_PI / 1080);
-    for (int r = 172; r < 176; r++)
-      point(180 + roundf(r * sinf(a)), 180 - roundf(r * cosf(a)), ink,
-            i < 1080 * fraction ? 240 : 42);
-  }
-}
+#include "ring.inc"
 void capsule(int x, int y, int w, int h, int pressed, int primary) {
-  int r = h / 2 - pressed, straight = (w - h) / 2;
-  for (int j = -r; j <= r; j++) {
-    float width = straight + sqrtf(r * r - j * j);
-    int opacity = primary ? (pressed ? 192 : 256) : (pressed ? 67 : 34);
-    for (int i = -(int)width; i <= (int)width; i++)
-      point(x + i, y + j, ink, opacity * fminf(1, width - abs(i)));
-  }
+  int opacity=primary ? (pressed?192:256) : (pressed?67:34);
+  pill(x,y,w-2*pressed,h-2*pressed,h/2-pressed,ink,opacity);
 }
 static void stroke(int x, int y, int u, int v, float width, int alpha) {
   int a = u - x, b = v - y;
   for (int j = (y < v ? y : v) - 5; j <= (y > v ? y : v) + 5; j++)
     for (int i = (x < u ? x : u) - 5; i <= (x > u ? x : u) + 5; i++) {
       float t = fminf(
-          1, fmaxf(0, ((i - x) * a + (j - y) * b) / (float)(a * a + b * b)));
-      float dx = i - x - t * a, dy = j - y - t * b;
+          1, fmaxf(0, ((i+.5f-x)*a+(j+.5f-y)*b)/(float)(a*a+b*b)));
+      float dx = i+.5f-x-t*a, dy = j+.5f-y-t*b;
       float edge = width * .5f + .5f - sqrtf(dx * dx + dy * dy);
       if (edge > 0)
         point(i, j, ink, alpha * fminf(1, edge));
@@ -312,14 +310,14 @@ void transport(int playing, int pressed) {
     for (int x = 173; x <= 187; x += 14)
       stroke(x, y - 10, x, y + 10, 7, 256);
   } else {
-    // A rounded triangle, supersampled at its sloping edges.
+    // Rounded triangle sampled at the same pixel centres as the button.
     for (int j = -15; j <= 15; j++)
       for (int i = -12; i <= 17; i++) {
-        float dx = fmaxf(i + 7, 0), dy = abs(j);
+        float dx = fmaxf(i + 7.5f, 0), dy = fabsf(j+.5f);
         float t = fminf(1, (dx * 19 + (11 - dy) * 11) / 482);
         float a = dx - t * 19, b = dy - 11 + t * 11;
         float dist = (dy <= 11 - dx * 11 / 19 && i >= -7) ? 0
-                     : i < -7 ? hypotf(i + 7, fmaxf(0, dy - 11))
+                     : i < -7 ? hypotf(i + 7.5f, fmaxf(0, dy - 11))
                               : sqrtf(a * a + b * b);
         if (dist < 3)
           point(180 + i, y + j, ink, 256 * fminf(1, 3 - dist));
@@ -422,22 +420,33 @@ int mosaic(int album,int x,int y){
  Color *src = tile ? tile->pic : NULL;
  if (tile) tile->used = ++stamp;
  else request_image(album,1);
- static unsigned char inset[SQUARE];
- if (!inset[0]) {
-   for (int j=0; j<SQUARE; j++) {
-     int dy=abs(2*j-133)-100;
-     inset[j]=dy<=0?0:17-(int)(sqrtf(34*34-dy*dy)*.5f+.5f);
+ static int ready;
+ static unsigned short corners[17][17];
+ static unsigned char first[17],solid[17];
+ if (!ready) {
+   for (int j=0; j<17; j++) for (int i=0; i<17; i++)
+     corners[j][i]=corner_alpha(33-2*i,33-2*j,17);
+   for (int j=0;j<17;j++) {
+     while (first[j]<17 && !corners[j][first[j]]) first[j]++;
+     while (solid[j]<17 && corners[j][solid[j]]<256) solid[j]++;
    }
+   ready=1;
  }
  x-=67;y-=67;
- for(int j=0;j<SQUARE;j++){
-   if((unsigned)(y+j)>=360)continue;
-   int edge=inset[j];
+ for (int j=0;j<SQUARE;j++) {
+   if ((unsigned)(y+j)>=360) continue;
+   int row=j<67?j:133-j, edge=row<17?solid[row]:0;
    int l=x+edge<0?-x:edge,r=x+SQUARE-edge>360?360-x:SQUARE-edge;
-   if(l>=r)continue;
-   Color *out=screen+360*(y+j)+(x+l);
-   if(src)memcpy(out,src+j*SQUARE+l,(r-l)*sizeof(Color));
-   else for(int k=0;k<r-l;k++)out[k]=0x343431;
+   if (l<r) {
+     Color *out=screen+(y+j)*360+(x+l);
+     if(src) memcpy(out,src+j*SQUARE+l,(r-l)*sizeof(Color));
+     else for(int k=0;k<r-l;k++) out[k]=0x343431;
+   }
+   for (int i=row<17?first[row]:0;i<edge;i++) {
+     int a=corners[row][i];
+     point(x+i,y+j,src?src[j*SQUARE+i]:0x343431,a);
+     point(x+133-i,y+j,src?src[j*SQUARE+133-i]:0x343431,a);
+   }
  }
  return src!=NULL;
 }
