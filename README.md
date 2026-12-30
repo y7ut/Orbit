@@ -6,7 +6,9 @@
 
 原生 C 播放器面向 DISC v273，360 × 360 圆屏。仅从系统数据库同步曲目，支持本地播放、艺术家、无限漫游、同步歌词与手动匹配。安装包解压到 TF 卡 apps 下，用 DISC 打开对应目录的 app.json。升级前备份设置与歌词。
 
-**Beta 0.7.1** 的全新安装入口为 `apps/Orbit071/app.json`。已有设备可保留原注册目录和设置，备份旧程序后原位更新。蓝牙输出单独规划，详见[开发与验收计划](docs/bluetooth.md)。
+**0.7.2 开发中** · [完整原型：重复歌曲的播放来源](prototype/prototype.html#queue) · [回归结果](docs/verification.md)
+
+已发布的 **Beta 0.7.1** 的全新安装入口为 `apps/Orbit071/app.json`。已有设备可保留原注册目录和设置，备份旧程序后原位更新。蓝牙输出单独规划，详见[开发与验收计划](docs/bluetooth.md)。
 
 ## 播放列表
 

@@ -11,7 +11,8 @@ cat <<'C'
 Library lib;
 int silent,wall,index_until,queue,song,order,page,off,pull,dirty,now,opening,ink;
 float position,speed;
-enum {MENU,COVER};
+enum {MENU,COVER,LIST,WALL};
+static int scroll,view;
 C
 sed -n '/^static int clamp(/,/^typedef struct {/{ /^typedef struct {/!p; }' ui.c
 cat <<'C'
@@ -33,6 +34,10 @@ static void begin(int a,int i,int reset){
  queue=a;song=i;if(reset)reset_shuffle();
 }
 #include "playback.inc"
+C
+sed -n '1,/^static void mix_list(/{ /^static void mix_list(/!p; }; /^static void choose(/,/^static void row_hold(/{ /^static void row_hold(/!p; }' mixqueue.inc
+cat <<'C'
+#include "tests/queue.inc"
 typedef uint32_t Color;
 static Color screen[SIZE*SIZE],out[SIZE][SIZE+2];
 static int tx,ty;
@@ -102,10 +107,11 @@ int main(void){
  assert(!system("sqlite3 fixture.db 'CREATE TABLE SYSCONFIG(SCREEN_ROT);INSERT INTO SYSCONFIG VALUES(1)'"));
  assert(system_turns()==1);
  assert(parse_turns("1")==1&&parse_turns("2")==2&&parse_turns("3")==3&&!parse_turns("45"));
+ queue_tests();
  puts("PASS display and touch, 518400 pixels, padded stride, SQLite fixture and fallback");
 }
 C
 } > "$tmp/test.c"
 sed 's@/usr/data/fiio/db/sysconfig.db@fixture.db@g' panel.inc > "$tmp/panel.inc"
-clang -fsanitize=address,undefined -I. -I"${SDK:-/tmp/discsdk25}/third_party/fiio_decoder/include" "$tmp/test.c" -o "$tmp/test"
+clang -fsanitize=address,undefined -I. -I"${SDK:-/tmp/discsdk25}/third_party/fiio_decoder/include" "$tmp/test.c" playlists.c -o "$tmp/test"
 (cd "$tmp" && sqlite3 fixture.db "CREATE TABLE other(x)" && ./test)

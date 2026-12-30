@@ -275,3 +275,58 @@ fail:
   dispose(&out);
   return 0;
 }
+
+// Queue indices are safe to reuse only when both row order and availability
+// survive the reload. Album numbers can change during catalog replacement.
+static size_t path_size(const Mix *m, int i) {
+  const MixRow *r = &m->rows[i];
+  size_t end = r->end;
+  while (end > r->start && (m->raw[end-1] == '\r' || m->raw[end-1] == '\n'))
+    end--;
+  return end - r->start;
+}
+static int same_path(const Mix *a, int i, const Mix *b, int j) {
+  if (i < 0 || j < 0 || i >= a->count || j >= b->count)
+    return 0;
+  size_t n = path_size(a, i);
+  return n == path_size(b, j) &&
+         !memcmp(a->raw + a->rows[i].start, b->raw + b->rows[j].start, n);
+}
+int mix_same_rows(const Mix *a, const Mix *b) {
+  if (a->count != b->count)
+    return 0;
+  for (int i = 0; i < a->count; i++)
+    if ((a->rows[i].a < 0) != (b->rows[i].a < 0) || !same_path(a, i, b, i))
+      return 0;
+  return 1;
+}
+// Match the playing path through the new catalog. A unique neighborhood
+// outranks ordinal position. Never guess after an ambiguous deletion.
+int mix_restore(const Mix *old, int at, const Mix *m, int a, int t) {
+  if (at < 0 || at >= old->count || a < 0)
+    return -1;
+  MixRow r = old->rows[at];
+  int ordinal = 0, before = 0, after = 0, nth = -1;
+  int best = -1, score = 0, tied = 0;
+  for (int i = 0; i < old->count; i++)
+    if (old->rows[i].a == r.a && old->rows[i].t == r.t) {
+      before++;
+      ordinal += i < at;
+    }
+  for (int i = 0; i < m->count; i++) {
+    if (m->rows[i].a != a || m->rows[i].t != t)
+      continue;
+    if (after++ == ordinal)
+      nth = i;
+    int hits = same_path(old, at-1, m, i-1) + same_path(old, at+1, m, i+1);
+    if (hits > score) {
+      best = i;
+      score = hits;
+      tied = 0;
+    } else if (hits == score)
+      tied = 1;
+  }
+  if (score && !tied)
+    return best;
+  return before == after ? nth : -1;
+}

@@ -83,7 +83,13 @@ static int advance(int dir, int automatic) {
     if (!m->valid)
       return 0;
     int i = mix_pos;
-    if (order == 3 && !detached)
+    if (order == 3 && detached) {
+      // The gap has no current row. Include its successor in the draw.
+      int pick = rand() % m->valid;
+      for (i = 0; i < m->count; i++)
+        if (m->rows[i].a >= 0 && !pick--)
+          break;
+    } else if (order == 3)
       i = next(dir, automatic);
     else if (detached || order != 2 || !automatic) {
       i += detached && dir > 0 ? 0 : dir;

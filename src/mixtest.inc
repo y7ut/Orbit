@@ -156,6 +156,29 @@ static int mix_regression(int hardware) {
   position = wall = 0;
   now += 1800;
   save_frame("mix-final");
+  // Exercise real queue navigation without begin(), play() or PCM.
+  CHECK(reserve_shuffle(9))
+  mix_queue = 0;
+  mix_pos = 7;
+  queue = mixes.items[0].rows[7].a;
+  song = mixes.items[0].rows[7].t;
+  order = 3;
+  reset_shuffle();
+  mix_pos = next(1, 1);
+  int picked = mix_pos, saved[8], left = remaining;
+  CHECK(picked != 7 && left == 6)
+  queue = mixes.items[0].rows[picked].a;
+  song = mixes.items[0].rows[picked].t;
+  memcpy(saved, bag, left * sizeof *saved);
+  page = INFO;
+  swipe(88, 254, 88, 254);
+  CHECK(sheet == 1)
+  swipe(180, 294, 180, 294);
+  CHECK(!sheet)
+  reload_mixes();
+  CHECK(remaining == left && !memcmp(saved, bag, left * sizeof *saved))
+  CHECK(next(-1, 0) == 7 && next(1, 0) == picked)
+  fprintf(stderr, "Playlist shuffle picker, cancel, reload and history PASS\n");
   fprintf(stderr, "Menu scroll, empty wall, picker, album, song, duplicate, "
                   "hold, cancel, remove, toast, reload PASS\n");
   return 0;

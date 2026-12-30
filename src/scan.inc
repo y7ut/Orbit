@@ -98,7 +98,8 @@ static void apply_scan(void) {
       if (queue >= 0) {
         if (song != i || length(queue) != l->albums[q].count) {
           song = i;
-          reset_shuffle();
+          if (mix_queue < 0)
+            reset_shuffle();
         }
         queue = q;
       }
@@ -120,7 +121,7 @@ static void apply_scan(void) {
       group_artists();
       if(field.count!=lib.count)shuffle_grid(field.seed);
       browse(shelf, w);
-      if (changed && queue >= 0)
+      if (changed && queue >= 0 && mix_queue < 0)
         reset_shuffle();
       scroll = lib.count ? clamp(scroll, -108, (length(view) - 3) * 54) : 0;
       scan_state = 1;

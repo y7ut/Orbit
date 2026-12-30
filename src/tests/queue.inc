@@ -1,0 +1,71 @@
+static void fixture(const char *rows) {
+  FILE *f = fopen("Playlists/我的收藏.m3u8", "wb");
+  assert(f && fputs(rows, f) >= 0 && !fclose(f));
+  reload_mixes();
+}
+static void queue_tests(void) {
+  Album a[] = {{0,2},{2,1}};
+  Track t[] = {{.id="/tmp/sdcard/A"}, {.id="/tmp/sdcard/B"}, {.id="/tmp/sdcard/C"}};
+  lib = (Library){2,3,a,t,NULL};
+  silent = 1;
+  shelf = ALL_ALBUMS;
+  reload_mixes();
+  assert(mixes.count == 1 && !mixes.items[0].count);
+  FILE *other = fopen("Playlists/Z.m3u8", "wb");
+  assert(other && !fclose(other));
+  fixture("/A\n/B\n/C\n/A\n/missing\n/B\n");
+  assert(mixes.items[0].valid == 5);
+  mix_queue = 0;
+  mix_pos = 3;
+  order = 3;
+  begin(0,0,1);
+  assert(advance(1,1) && mix_pos != 3);
+  int previous = mix_pos, left = remaining, saved[6];
+  memcpy(saved, bag, sizeof(int)*left);
+  choose(0,0);
+  assert(sheet && mixes.count == 2);
+  sheet = 0;
+  shelf = PLAYLISTS;
+  wall = 0;
+  reload_mixes();
+  fixture("#EXTM3U\r\n/A\r\n/B\r\n/C\r\n/A\r\n/missing\r\n/B\r\n");
+  edit_mix(1,-1);
+  assert(mixes.items[1].valid == 1 && left == remaining &&
+         !memcmp(saved, bag, sizeof(int)*left));
+  assert(advance(-1,0) && mix_pos == 3);
+  assert(advance(1,0) && mix_pos == previous);
+  assert(advance(-1,0) && mix_pos == 3);
+  fixture("/C\n/A\n/missing\n/B\n/A\n/B\n");
+  assert(!detached && mix_pos == 1);
+  fixture("/B\n/A\n/B\n");
+  assert(detached && queue == 0 && song == 0);
+  reload_mixes();
+  assert(detached);
+  int seen = 0;
+  for (int k = 0; k < 100; k++) {
+    detached = 1;
+    mix_pos = 1;
+    assert(advance(1,1) && !detached);
+    seen |= 1 << mix_pos;
+  }
+  assert(seen == 7);
+  order = 0;
+  mix_pos = 2;
+  begin(0,1,1);
+  edit_mix(0,0);
+  assert(!detached && mix_pos == 1);
+  edit_mix(0,1);
+  assert(detached && song == 1 && !advance(1,1));
+  order = 1;
+  assert(advance(1,1) && !detached && !song);
+  edit_mix(0,0);
+  for (order = 0; order < 4; order++)
+    assert(!advance(1,1) && !advance(-1,0));
+  fixture("/A\n/missing\n/C\n");
+  mix_pos = detached = order = 0;
+  begin(0,0,1);
+  edit_mix(0,0);
+  assert(detached && !queue && advance(1,1) && queue == 1 && mix_pos == 1);
+  mixes_free(&mixes);
+  puts("PASS picker, wall, shuffle history, duplicate relocation, ambiguous deletion, detached advance and stop");
+}

@@ -25,6 +25,9 @@ static void reload_mixes(void) {
     strcpy(v, mixes.items[mix_view].file);
   if (shelf == PLAYLISTS && mixes.count)
     strcpy(w, mixes.items[wrap(wall, mixes.count)].file);
+  Mixes old = mixes;
+  mixes = (Mixes){0};
+  const Mix *prior = mix_queue < 0 ? NULL : &old.items[mix_queue];
   if (!mixes_load(&mixes, mix_dir()))
     notify("部分列表读取失败");
   mix_queue = mix_find(q);
@@ -37,19 +40,14 @@ static void reload_mixes(void) {
       mix_queue = -1;
       reset_shuffle();
       notify("内存不足");
-    } else {
-      if (!detached && (mix_pos >= m->count || m->rows[mix_pos].a != queue ||
-                        m->rows[mix_pos].t != song)) {
-        int k = 0;
-        while (k < m->count && (m->rows[k].a != queue || m->rows[k].t != song))
-          k++;
-        mix_pos = k;
-        detached = k == m->count;
-      }
-      mix_pos = clamp(mix_pos, 0, m->count);
+    } else if (!mix_same_rows(prior, m)) {
+      int restored = detached ? -1 : mix_restore(prior, mix_pos, m, queue, song);
+      detached = restored < 0;
+      mix_pos = detached ? clamp(mix_pos, 0, m->count) : restored;
       reset_shuffle();
     }
   }
+  mixes_free(&old);
   if (shelf == PLAYLISTS)
     position = wall = clamp(mix_find(w), 0, mixes.count ? mixes.count - 1 : 0);
   if (*v && mix_view < 0 && page == LIST)

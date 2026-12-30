@@ -18,3 +18,5 @@ typedef struct {
 void mixes_free(Mixes *);
 int mixes_load(Mixes *, const char *dir);
 int mix_edit(Mix *, const char *dir, int remove_row, int a, int t);
+int mix_same_rows(const Mix *, const Mix *);
+int mix_restore(const Mix *, int row, const Mix *, int album, int track_index);
