@@ -2,11 +2,11 @@
 
 本地 Git 开发仓库，从 Beta 0.6.3 开始。当前版本见 [VERSION](VERSION)。
 
-[完整交互原型](prototype/prototype.html) · [漫游](prototype/prototype.html#roam) · [歌词](prototype/prototype.html#lyrics) · [开发与发布流程](Agent.md) · [变更日志](CHANGELOG.md) · [0.7 蓝牙验证与计划](docs/bluetooth-0.7.md)
+[完整交互原型](prototype/prototype.html) · [漫游](prototype/prototype.html#roam) · [歌词](prototype/prototype.html#lyrics) · [开发与发布流程](Agent.md) · [变更日志](CHANGELOG.md) · [蓝牙耳机输出计划](docs/bluetooth.md)
 
 原生 C 播放器面向 DISC v273，360 × 360 圆屏。仅从系统数据库同步曲目，支持本地播放、艺术家、无限漫游、同步歌词与手动匹配。安装包解压到 TF 卡 apps 下，用 DISC 打开对应目录的 app.json。升级前备份设置与歌词。
 
-**Beta 0.8.0** 的全新安装入口为 `apps/Orbit080/app.json`。已有设备可保留原注册目录和设置，备份旧程序后原位更新。此版聚焦本地播放列表，蓝牙仍在单独验证。
+**Beta 0.7.0** 的全新安装入口为 `apps/Orbit070/app.json`。已有设备可保留原注册目录和设置，备份旧程序后原位更新。蓝牙输出单独规划，详见[开发与验收计划](docs/bluetooth.md)。
 
 ## 播放列表
 
