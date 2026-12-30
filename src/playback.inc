@@ -78,6 +78,29 @@ static void restore_album(void) {
 // Resolve the playing album against the current index, even after a rescan.
 // Return zero only when natural playback reaches the artist's last track.
 static int advance(int dir, int automatic) {
+  if (mix_queue >= 0) {
+    Mix *m = &mixes.items[mix_queue];
+    if (!m->valid)
+      return 0;
+    int i = mix_pos;
+    if (order == 3 && !detached)
+      i = next(dir, automatic);
+    else if (detached || order != 2 || !automatic) {
+      i += detached && dir > 0 ? 0 : dir;
+      for (;; i += dir) {
+        if (!order && automatic && i >= m->count)
+          return 0;
+        i = wrap(i, m->count);
+        if (m->rows[i].a >= 0)
+          break;
+      }
+    }
+    int reset = detached;
+    detached = 0;
+    mix_pos = i;
+    begin(m->rows[i].a, m->rows[i].t, reset);
+    return 1;
+  }
   if (!order && (dir > 0 ? song == length(queue) - 1 : song == 0)) {
     int a = wrap(queue + dir, lib.count);
     if (artist_queue) {

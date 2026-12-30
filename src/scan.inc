@@ -91,7 +91,7 @@ static void apply_scan(void) {
     int i = 0, q = queue < 0 ? -1 : find_track(l, current(), &i);
     int v = lib.count && view < lib.count ? find_track(l, track(view, 0), NULL)
                                           : -1;
-    int w = lib.count ? find_track(l, track(wall_album(wall), 0), NULL) : -1;
+    int w = lib.count && wall_album(wall)>=0 ? find_track(l, track(wall_album(wall), 0), NULL) : -1;
     if (queue >= 0 && q < 0)
       scan_state = 2;
     else {
@@ -102,7 +102,7 @@ static void apply_scan(void) {
         }
         queue = q;
       }
-      if (v < 0) {
+      if (v < 0 && mix_view<0) {
         if (page == LIST)
           page = WALL;
         if (origin_page == LIST)

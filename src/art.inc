@@ -358,6 +358,7 @@ static Image *art(int id) {
   return &fallback.image;
 }
 static Color swatch(int id, Color previous) {
+  if(id<0)return 0x151517;
   Image *im = art(id);
   if (im != &fallback.image)
     return im->bg;

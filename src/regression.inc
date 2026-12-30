@@ -2,7 +2,7 @@
 static void save_frame(const char *name) {
   render();
   char path[100];
-  snprintf(path, sizeof path, "orbit065-%s.raw", name);
+  snprintf(path, sizeof path, "orbit080-%s.raw", name);
   FILE *f = fopen(path, "wb");
   if (f) {
     fwrite(screen, sizeof screen, 1, f);
@@ -31,7 +31,9 @@ static int wait_play(int min_ms) {
   }
   return 0;
 }
+#include "mixtest.inc"
 static int regression(int hardware) {
+  if(silent&&!access(".mix-check", F_OK)) return mix_regression(hardware);
   if (hardware && silent && !access(".seek-check", F_OK)) {
     int a = 0;
     while (a < lib.count && track(a,0)->seconds < 30) a++;
@@ -215,7 +217,7 @@ static int regression(int hardware) {
     if (people[i].count > people[best].count)
       best = i;
   swipe(180, 37, 180, 37);
-  swipe(180, 173, 180, 173);
+  swipe(180, 190, 180, 190);
   CHECK(page == WALL && shelf == ARTISTS && wall_count() == person_count)
   wall = position = best;
   for (int i = 0; i < 85; i++) {
@@ -242,17 +244,17 @@ static int regression(int hardware) {
   swipe(80, 180, 240, 180);
   CHECK(page == WALL && shelf == DISCOGRAPHY)
   swipe(180, 37, 180, 37);
-  swipe(180, 173, 180, 173);
+  swipe(180, 190, 180, 190);
   CHECK(shelf == ARTISTS && wall == best)
   swipe(180, 37, 180, 37);
-  swipe(180, 131, 180, 131);
+  swipe(180, 141, 180, 141);
   CHECK(shelf == ALL_ALBUMS && wall_count() == full)
   position = wall = 0;
   fprintf(stderr,
           "Artists=%d max_albums=%d collage, hold ignored, detail, menu PASS\n",
           person_count, people[best].count);
   swipe(180, 37, 180, 37);
-  swipe(180, 215, 180, 215);
+  swipe(180, 288, 180, 288);
   CHECK(roaming() && page == WALL)
   float px = field.x;
   glide_grid(32);
@@ -297,7 +299,7 @@ static int regression(int hardware) {
   swipe(180, 24, 180, 126);
   CHECK(page == MENU)
   save_frame("roam-menu");
-  swipe(180, 215, 180, 215);
+  swipe(180, 288, 180, 288);
   CHECK(page == ROAM_PREFS)
   CHECK(field.pace == 1)
   save_frame("roam-speed");
@@ -353,7 +355,7 @@ static int regression(int hardware) {
   swipe(80, 180, 245, 180);
   CHECK(page == WALL && roaming())
   swipe(180, 24, 180, 24);
-  swipe(180, 131, 180, 131);
+  swipe(180, 141, 180, 141);
   CHECK(page == WALL && !roaming() && shelf == ALL_ALBUMS)
   queue = -1;
   status = STOPPED;
@@ -753,7 +755,7 @@ static int regression(int hardware) {
   swipe(80, 180, 240, 180);
   CHECK(page == WALL)
   swipe(180, 37, 180, 37);
-  swipe(180, 215, 180, 215);
+  swipe(180, 288, 180, 288);
   CHECK(roaming())
   if (grid_at(110, 180, 0) == queue)
     move_grid(-139, 0);
@@ -788,7 +790,7 @@ static int regression(int hardware) {
           "Roam hold list, tap playback PASS frames=%d ms=%d audio=%d\n",
           grid_frames, clock_ms() - ts_grid, elapsed - grid_audio);
   swipe(180, 24, 180, 24);
-  swipe(180, 131, 180, 131);
+  swipe(180, 141, 180, 141);
   CHECK(!roaming())
   int longtrack = 0;
   while (longtrack < lib.total && (lib.tracks[longtrack].seconds < 95 ||

@@ -1,0 +1,138 @@
+// Only called with silent output and the explicit validation marker.
+// UI writes go to Playlists beside the test binary, never the card root.
+static int mix_regression(int hardware) {
+  CHECK(silent && lib.count >= 8 && mixes.count == 3 && length(0) >= 2)
+  now = 1500;
+  if (hardware) {
+    CHECK(mixes.items[0].valid >= 3)
+    browse(PLAYLISTS, 0);
+    page = WALL;
+    touch(180, 170, 1);
+    now += 600;
+    touch(180, 170, 0);
+    CHECK(page == COVER && mix_queue == 0 && mix_pos == 0 && wait_play(180))
+    int a = queue;
+    CHECK(advance(1, 1) && wait_play(180) && mix_pos == 1 && queue != a)
+    page = INFO;
+    swipe(272, 254, 272, 254);
+    CHECK(page == LIST && mix_view == 0)
+    swipe(200, 180, 90, 180);
+    CHECK(action == 1)
+    swipe(305, 180, 305, 180);
+    CHECK(sheet == 2)
+    swipe(230, 225, 230, 225);
+    CHECK(detached && status == PLAYING)
+    CHECK(advance(1, 1) && wait_play(200) && mix_pos == 1 && !detached)
+    order = 1;
+    CHECK(advance(-1, 0) && wait_play(190) && mix_pos == 0)
+    order = 2;
+    CHECK(advance(1, 1) && wait_play(190) && mix_pos == 0)
+    order = 3;
+    reset_shuffle();
+    CHECK(advance(1, 1) && wait_play(190) && mix_pos != 0)
+    order = 0;
+    start_mix(0, mixes.items[0].count - 1);
+    CHECK(wait_play(200))
+    play((Item){source, current()}, (current()->seconds - 2) * 1000, 0);
+    for (int i = 0; i < 350 && status != ENDED && status < ERROR_AUDIO; i++)
+      usleep(20000);
+    CHECK(status == ENDED && finish_track() == STOPPED)
+    toggle();
+    CHECK(wait_play(200))
+    stop_audio();
+    fprintf(stderr, "Playlist duplicate, cross-album, remove while playing, "
+                    "loop, repeat, shuffle, natural stop, replay PASS\n");
+    return 0;
+  }
+  page = WALL;
+  swipe(180, 37, 180, 37);
+  CHECK(page == MENU)
+  save_frame("menu-top");
+  swipe(180, 240, 180, 90);
+  CHECK(page == MENU && menu_scroll == 116)
+  save_frame("menu-bottom");
+  swipe(180, 90, 180, 240);
+  CHECK(!menu_scroll)
+  swipe(180, 238, 180, 238);
+  CHECK(shelf == PLAYLISTS && page == WALL)
+  save_frame("empty-wall");
+  for (int j = 0; j < 3; j++) {
+    Mix *m = &mixes.items[j];
+    while (m->count)
+      CHECK(mix_edit(m, mix_dir(), 0, 0, 0))
+  }
+  browse(ALL_ALBUMS, 0);
+  list(0);
+  swipe(245, 44, 245, 44);
+  CHECK(sheet == 1)
+  save_frame("picker");
+  swipe(180, 164, 180, 164);
+  CHECK(!sheet && mixes.items[1].count == length(0))
+  swipe(200, 180, 90, 180);
+  CHECK(action >= 0)
+  save_frame("add");
+  swipe(303, 180, 303, 180);
+  CHECK(sheet == 1)
+  swipe(180, 121, 180, 121);
+  CHECK(mixes.items[0].count == 1)
+  page = INFO;
+  queue = 1;
+  song = 0;
+  swipe(88, 254, 88, 254);
+  CHECK(sheet == 1)
+  swipe(180, 121, 180, 121);
+  CHECK(mixes.items[0].count == 2)
+  for (int j = 0; j < 3; j++) {
+    Mix *m = &mixes.items[j];
+    for (int i = 0; i < 6; i++)
+      CHECK(mix_edit(m, mix_dir(), -1, (i + j * 2 + 2) % lib.count, 0))
+  }
+  CHECK(mix_edit(&mixes.items[0], mix_dir(), -1, 1, 0))
+  reload_mixes();
+  browse(PLAYLISTS, 0);
+  page = WALL;
+  queue = -1;
+  CHECK(mixes.items[0].valid == 9 && mixes.items[0].tiles == 4)
+  now += 1500;
+  for (int i = 0; i < 35; i++) {
+    render();
+    art_poll();
+    usleep(30000);
+    now += 30;
+  }
+  save_frame("mix");
+  swipe(180, 170, 180, 170);
+  CHECK(page == LIST && mix_view == 0)
+  touch(180, 153, 1);
+  now += 600;
+  row_hold();
+  CHECK(action == 1)
+  touch(180, 153, 0);
+  CHECK(!sheet && action == 1)
+  save_frame("remove");
+  swipe(305, 153, 305, 153);
+  CHECK(sheet == 2)
+  save_frame("confirm");
+  swipe(130, 225, 130, 225);
+  CHECK(!sheet && mixes.items[0].count == 9)
+  swipe(200, 153, 90, 153);
+  swipe(305, 153, 305, 153);
+  CHECK(sheet == 2)
+  swipe(230, 225, 230, 225);
+  CHECK(!sheet && mixes.items[0].count == 8 && mixes.items[0].rows[7].a == 1 &&
+        toast_until > now)
+  save_frame("removed");
+  reload_mixes();
+  CHECK(mixes.items[0].valid == 8 && mixes.items[1].valid == length(0) + 6 &&
+        mixes.items[2].valid == 6)
+  CHECK(mix_edit(&mixes.items[2], mix_dir(), -1, 0, 0))
+  CHECK(mix_edit(&mixes.items[2], mix_dir(), -1, 1, 0))
+  CHECK(mixes.items[2].valid == 8)
+  page = WALL;
+  position = wall = 0;
+  now += 1800;
+  save_frame("mix-final");
+  fprintf(stderr, "Menu scroll, empty wall, picker, album, song, duplicate, "
+                  "hold, cancel, remove, toast, reload PASS\n");
+  return 0;
+}

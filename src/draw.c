@@ -255,7 +255,7 @@ static void stroke(int x, int y, int u, int v, float width, int alpha) {
     }
 }
 void order_icon(int order, int y) {
-  int x = 104;
+  int x = 137;
   if (order == 0) {
     for (int i = -1; i <= 1; i++)
       stroke(x - 8, y + i * 5, x + 6 - i * 2, y + i * 5, 2, 238);
@@ -453,4 +453,12 @@ void shade_wall(void){
   }
  }
  for(int i=0;i<360*360;i++)if(mask[i])screen[i]=blend(screen[i],0,mask[i]);
+}
+
+void menu_fade(int offset) {
+  for (int y=0;y<SIZE;y++) {
+    int alpha=y<60||y>=345?256:offset&&y<96?(96-y)*256/36:
+        offset<116&&y>307?(y-307)*256/38:0;
+    if(alpha)for(int x=0;x<SIZE;x++)point(x,y,paper,alpha);
+  }
 }

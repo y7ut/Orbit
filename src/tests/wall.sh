@@ -18,12 +18,14 @@ static struct {int seconds;} mock_track = {200};
 static int clamp(int x,int a,int b){return x<a?a:x>b?b:x;}
 #define wall_count() lib.count
 static void reset_text(void){}
+static int held_row,sheet,choice_scroll,menu_scroll;
+static void sheet_touch(int x,int y,int dx,int dy,int down){abort();}
 static void settings(void){abort();}
 static void setting_action(int x,int y){abort();}
 C
 sed -n '/^static enum Page/,/^static float position/p; /^static int wrap/p' ui.c
 echo 'typedef struct {'
-sed -n '/^  int down, x, y, last/,/^  if (d.seek) {$/p' ui.c | sed '$d;s/classic_touch(/touch(/;/playback.inc/d;/^static void play_album(/,/^#include "roam.inc"/d'
+sed -n '/^  int down, x, y, last/,/^  if (d.seek) {$/p' ui.c | sed '$d;s/classic_touch(/touch(/;/playback.inc/d;/mixqueue.inc/d;/^static void play_album(/,/^#include "roam.inc"/d'
 cat <<'C'
   if (page == WALL && lib.count && d.moved)
     drag_wall(x, y, dx, dy, delta, down);

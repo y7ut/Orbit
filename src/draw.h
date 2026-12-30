@@ -36,3 +36,5 @@ int mosaic(int album, int x, int y);
 void shade_wall(void);
 int prepare_highlight(const char *, const int [5], int, int);
 void highlight_row(int row, int y, int edge);
+
+void menu_fade(int offset);

@@ -135,19 +135,19 @@ static void setting_action(int x, int y) {
 static void draw_settings(void) {
   background(-1);
   if (page == SETTINGS) {
-    label(180, 40, 180, 17, 0, 250, "‹  设置   ·   0.6.5");
+    label(180, 40, 180, 17, 0, 250, "‹  设置   ·   0.8.0");
     const char *state = disconnecting ? "正在断开"
                         : network
                             ? (connection ? "已连接 · 断开" : "连接中 · 取消")
                         : connection ? "系统已连接"
                         : wifi_error ? "失败 · 重试"
                                      : "连接已存网络";
-    label(180, 87, 260, 17, 0, 245, "Wi-Fi     %s", state);
+    label(180, 87, 260, 20, 0, 245, "Wi-Fi     %s", state);
     if (system_muted || !max_volume)
-      label(180, 140, 290, 18, 0, 256, "%s",
+      label(180, 140, 290, 20, 0, 256, "%s",
             system_muted ? "系统已静音" : "系统音量不可用");
     else
-      label(180, 140, 290, 18, 0, 256, "−       音量  %d / %d       +",
+      label(180, 140, 290, 20, 0, 256, "−       音量  %d / %d       +",
             (int)volume, max_volume);
     menu_row(194, "封面缓存");
     if (scanning)
@@ -157,7 +157,7 @@ static void draw_settings(void) {
                   : scan_state == 2 ? "下次启动生效"
                   : scan_state < 0  ? sync_error()
                                     : "同步曲库");
-    label(180, 298, 180, 17, 0, 230, "退出 Orbit");
+    label(180, 298, 180, 20, 0, 230, "退出 Orbit");
     pill(180, 113, 220, 2, 0, ink, 28);
     pill(180, 167, 220, 2, 0, ink, 28);
   } else if (page == CACHE) {

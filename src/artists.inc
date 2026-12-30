@@ -1,5 +1,7 @@
 // Keep playback and library indices global. Only the visible wall is filtered.
-enum WallKind { ALL_ALBUMS, ARTISTS, DISCOGRAPHY };
+#include "playlists.h"
+static Mixes mixes;
+enum WallKind { ALL_ALBUMS, ARTISTS, DISCOGRAPHY, PLAYLISTS };
 static enum WallKind shelf;
 typedef struct {
   char name[128];
@@ -9,12 +11,13 @@ typedef struct {
 static Artist *people;
 static int person_count, *owner, *albums, *offsets, person, artist_capacity;
 static int reserve_artists(int n) {
-  if (n <= artist_capacity) return 1;
-  GROW_UI(people,n);
-  GROW_UI(owner,n);
-  GROW_UI(albums,n);
-  GROW_UI(offsets,n);
-  artist_capacity=n;
+  if (n <= artist_capacity)
+    return 1;
+  GROW_UI(people, n);
+  GROW_UI(owner, n);
+  GROW_UI(albums, n);
+  GROW_UI(offsets, n);
+  artist_capacity = n;
   return 1;
 }
 static void clean_name(char out[128], const char *s) {
@@ -90,10 +93,12 @@ static void group_artists(void) {
   }
   for (int a = 0; a < lib.count; a++)
     albums[next[owner[a]]++] = a;
-  if (!person_count)
+  if (!person_count && shelf != PLAYLISTS)
     shelf = ALL_ALBUMS;
 }
 static int wall_count(void) {
+  if (shelf == PLAYLISTS)
+    return mixes.count;
   return shelf == ARTISTS       ? person_count
          : shelf == DISCOGRAPHY ? people[person].count
                                 : lib.count;
@@ -102,6 +107,8 @@ static int wall_album(int i) {
   if (!wall_count())
     return -1;
   i = wrap(i, wall_count());
+  if (shelf == PLAYLISTS)
+    return mixes.items[i].tiles ? mixes.items[i].art[0] : -1;
   if (shelf == ARTISTS)
     return albums[people[i].first];
   if (shelf == DISCOGRAPHY)
@@ -109,12 +116,14 @@ static int wall_album(int i) {
   return i;
 }
 static const char *shelf_name(void) {
+  if (shelf == PLAYLISTS)
+    return "播放列表";
   return shelf == ARTISTS       ? "艺术家"
          : shelf == DISCOGRAPHY ? people[person].name
                                 : "专辑列表";
 }
 static void browse(enum WallKind kind, int anchor) {
-  if (!lib.count)
+  if (!lib.count && kind != PLAYLISTS)
     kind = ALL_ALBUMS;
   int i = 0;
   if (anchor >= 0 && anchor < lib.count) {

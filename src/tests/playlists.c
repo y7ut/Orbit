@@ -1,0 +1,49 @@
+#include "playlists.h"
+#include <assert.h>
+Library lib;
+static const char dir[] = "Playlists";
+static void put(const char *s) {
+  FILE *f = fopen("Playlists/我的收藏.m3u8", "wb");
+  assert(f && fwrite(s, 1, strlen(s), f) == strlen(s) && !fclose(f));
+}
+int main(void) {
+  Album albums[2] = {{.first = 0, .count = 2}, {.first = 2, .count = 1}};
+  Track tracks[3] = {{.id = "/tmp/sdcard/Music/海 岸.flac"},
+                     {.id = "/tmp/sdcard/Music/夜.mp3"},
+                     {.id = "/tmp/sdcard/Other/A.ogg"}};
+  lib = (Library){2, 3, albums, tracks, NULL};
+  Mixes s = {0};
+  assert(mixes_load(&s, dir) && s.count == 3);
+  Mix *m = s.items;
+  assert(!strcmp(m->name, "我的收藏") && !m->count);
+  assert(mix_edit(m, dir, -1, 0, -1) && m->count == 2 && m->valid == 2);
+  assert(mix_edit(m, dir, -1, 0, 1) && m->count == 3 && m->tiles == 1);
+  assert(mix_edit(m, dir, 1, 0, 0) && m->count == 2 && m->rows[1].t == 1);
+  put("\xef\xbb\xbf#EXTM3U\r\n#EXTINF:5,song\r\n#keep\r\n..\\Music\\夜.mp3\r\n."
+      "./lost\n/Other/A.ogg\n../../Music/夜.mp3\n/tmp/sdcard/Music/海 岸.flac");
+  assert(!mix_edit(m, dir, 0, 0, 0));
+  assert(mixes_load(&s, dir));
+  m = s.items;
+  assert(m->count == 5 && m->valid == 3 && m->tiles == 2);
+  assert(mix_edit(m, dir, 0, 0, 0) && m->rows[0].a == -1 && m->art[0] == 1);
+  assert(!strcmp(m->raw,
+                 "\xef\xbb\xbf#EXTM3U\r\n#keep\r\n../lost\n/Other/A.ogg\n../../"
+                 "Music/夜.mp3\n/tmp/sdcard/Music/海 岸.flac"));
+  assert(mix_edit(m, dir, -1, 0, 1) && m->count == 5);
+  assert(!mix_edit(m, "absent", -1, 0, 1) && m->count == 5);
+  put("\xff\xff");
+  assert(!mixes_load(&s, dir) && s.count == 2);
+  assert(!unlink("Playlists/我的收藏.m3u8") && mixes_load(&s, dir) &&
+         s.count == 2);
+  FILE *f = fopen("Playlists/自定义.M3U8", "wb");
+  assert(f);
+  for (int i = 0; i < 5200; i++)
+    fputs("../Other/A.ogg\n", f);
+  assert(!fclose(f) && mixes_load(&s, dir) && s.count == 3 &&
+         s.items[2].valid == 5200);
+  lib = (Library){0};
+  assert(mixes_load(&s, dir) && s.items[2].count == 5200 && !s.items[2].valid);
+  mixes_free(&s);
+  puts("PASS M3U8 defaults, duplicates, missing, UTF-8, CRLF, comments, stale "
+       "edit, 5200 rows and empty catalog");
+}

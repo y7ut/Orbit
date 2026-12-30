@@ -47,25 +47,27 @@ static Track *track(int a, int i) {
 static Track *current(void) { return track(queue, song); }
 static int length(int a) { return lib.albums[a].count; }
 #include "artists.inc"
-static int artist_queue;
+static int artist_queue, mix_queue = -1, mix_view = -1, mix_pos, detached;
 static int *history, cursor, used, *bag, remaining, shuffle_capacity;
 static int reserve_shuffle(int n) {
-  if(n <= shuffle_capacity) return 1;
-  GROW_UI(history,n);
-  GROW_UI(bag,n);
-  shuffle_capacity=n;
+  if (n <= shuffle_capacity)
+    return 1;
+  GROW_UI(history, n);
+  GROW_UI(bag, n);
+  shuffle_capacity = n;
   return 1;
 }
 static void reset_shuffle(void) {
-  history[0] = song;
+  history[0] = mix_queue >= 0 ? mix_pos : song;
   cursor = 0;
   used = 1;
   remaining = 0;
 }
 static int next(int dir, int automatic) {
-  int n = length(queue);
+  Mix *m = mix_queue >= 0 ? &mixes.items[mix_queue] : NULL;
+  int n = m ? m->count : length(queue), at = m ? mix_pos : song;
   if (order == 2 && automatic)
-    return song;
+    return at;
   if (order == 3) {
     if (dir < 0)
       return history[cursor > 0 ? --cursor : 0];
@@ -73,11 +75,11 @@ static int next(int dir, int automatic) {
       return history[++cursor];
     if (!remaining) {
       for (int i = 0; i < n; i++)
-        if (i != song)
+        if (i != at && (!m || m->rows[i].a >= 0))
           bag[remaining++] = i;
     }
     if (!remaining)
-      return song;
+      return at;
     int j = rand() % remaining, k = bag[j];
     bag[j] = bag[--remaining];
     if (used == shuffle_capacity) {
@@ -88,7 +90,7 @@ static int next(int dir, int automatic) {
     cursor = used - 1;
     return k;
   }
-  return wrap(song + dir, n);
+  return wrap(at + dir, n);
 }
 typedef struct {
   int at;
@@ -227,6 +229,7 @@ static void toggle(void) {
   dirty = 1;
 }
 static void list(int a) {
+  mix_view = -1;
   view = a;
   back = page;
   page = LIST;
@@ -248,7 +251,10 @@ static void play_album(int a) {
   if (page_from_wall || (page == LIST && back == WALL))
     artist_queue = shelf == DISCOGRAPHY;
   int st = status;
-  if (queue != a || st == STOPPED || st == ENDED || st >= ERROR_AUDIO)
+  int from_mix = mix_queue >= 0;
+  mix_queue = -1;
+  if (from_mix || queue != a || st == STOPPED || st == ENDED ||
+      st >= ERROR_AUDIO)
     begin(a, 0, 1);
   else if (st == PAUSED)
     pause_audio(0);
@@ -258,6 +264,7 @@ static void play_album(int a) {
 }
 #include "roam.inc"
 #include "playback.inc"
+#include "mixqueue.inc"
 static void settings(void);
 static void setting_action(int, int);
 #include "seek.inc"
@@ -267,6 +274,7 @@ static void classic_touch(int x, int y, int down) {
   reset_text();
   dirty = 1;
   if (!d.down) {
+    held_row = 0;
     if (page == COVER)
       opening = 0;
     if (!down)
@@ -289,17 +297,25 @@ static void classic_touch(int x, int y, int down) {
                 .start = now,
                 .when = now,
                 .angle = angle(x, y),
-                .oldscroll = page == MATCH ? match_scroll : scroll,
+                .oldscroll = sheet           ? choice_scroll
+                             : page == MENU  ? menu_scroll
+                             : page == MATCH ? match_scroll
+                                             : scroll,
                 .base = position,
                 .hold = !brake && page == WALL && wall_count() && r < 148 &&
                         abs(x - 180) < 109 && abs(y - 172) < 109,
                 .wheel = page == WALL && wall_count() && r >= 156 &&
                          !(y < 62 && abs(x - 180) < 72),
-                .edge = page == COVER && r >= 116 && queue >= 0 && current()->seconds > 0};
+                .edge = page == COVER && r >= 116 && queue >= 0 &&
+                        current()->seconds > 0};
     return;
   }
   d.last = x;
   int dx = x - d.x, dy = y - d.y, dt = now - d.start;
+  if (sheet) {
+    sheet_touch(x, y, dx, dy, down);
+    return;
+  }
   if (brake) {
     // A tap stops the glide. A second swipe can start on the same contact.
     if (hypotf(dx, dy) < 10) {
@@ -345,7 +361,11 @@ static void classic_touch(int x, int y, int down) {
     match_scroll =
         clamp(d.oldscroll - dy, 0, clamp((results - 4) * 60, 0, 1000));
   } else if (page == LIST && d.moved && abs(dy) > abs(dx)) {
-    scroll = clamp(d.oldscroll - dy, -108, (length(view) - 3) * 54);
+    action = -1;
+    if (list_count())
+      scroll = clamp(d.oldscroll - dy, -108, (list_count() - 3) * 54);
+  } else if (page == MENU && d.moved && abs(dy) > abs(dx)) {
+    menu_scroll=clamp(d.oldscroll-dy,0,116);
   }
   if (down)
     return;
@@ -388,23 +408,17 @@ static void classic_touch(int x, int y, int down) {
       }
     }
   } else if (page == LIST) {
-    if (horizontal && dx > 0)
-      page = back;
-    else if (!d.moved && y >= 24 && y <= 66 && abs(x - 180) < 76)
-      play_album(view);
-    else if (!d.moved && y >= 70 && y - 45 + scroll >= 0 &&
-             72 + 54 * ((y - 45 + scroll) / 54) - scroll >= 82) {
-      int i = (y - 45 + scroll) / 54;
-      if (i < length(view)) {
-        if (back == WALL)
-          artist_queue = shelf == DISCOGRAPHY;
-        select_track(view, i);
-      }
-    }
+    row_touch(x, y, dx, horizontal, dt);
   } else if (page == WALL && !d.moved) {
     if (y < 62 && abs(x - 180) < 78)
       page = MENU;
-    else if (d.hold && shelf == ARTISTS) {
+    else if (d.hold && shelf == PLAYLISTS) {
+      int id = wrap(wall, mixes.count);
+      if (dt >= 530)
+        start_mix(id, -1);
+      else
+        mix_list(id);
+    } else if (d.hold && shelf == ARTISTS) {
       if (dt < 530)
         browse(DISCOGRAPHY, wall_album(wall));
     } else if (d.hold && dt >= 530) {
@@ -434,36 +448,50 @@ static void classic_touch(int x, int y, int down) {
         page = WALL;
       save_theme();
     }
-  } else if (page == MENU && !d.moved) {
-    if (y < 64)
+  } else if (page == MENU) {
+    if (horizontal && dx > 0) {
       page = WALL;
-    else if (y < 110) {
-      if (queue >= 0) {
+      return;
+    }
+    if (d.moved)
+      return;
+    if (y < 60) {
+      page = WALL;
+      return;
+    }
+    int slot = y + menu_scroll - 117;
+    if (y >= 345 || (slot >= 245 && menu_scroll < 65))
+      return;
+    if (slot < 0) {
+      if (queue >= 0 && menu_scroll <= 17) {
         page = COVER;
         opening = lastTap = 0;
       }
-    } else if (y < 194) {
+    } else if (slot < 147) {
       int a = roaming() ? grid_at(180, 180, 1) : wall_album(wall);
       field.enabled = 0;
       save_theme();
-      browse(y < 152 ? ALL_ALBUMS : ARTISTS, a);
+      if (slot >= 98)
+        reload_mixes();
+      browse(slot < 49 ? ALL_ALBUMS : slot < 98 ? ARTISTS : PLAYLISTS, a);
       speed = 0;
       page = WALL;
-    } else if (y < 236 && lib.count) {
+    } else if (slot < 196 && lib.count) {
       if (roaming())
         page = ROAM_PREFS;
       else {
+        int a = wall_album(wall);
         field.enabled = 1;
         if (field.count != lib.count)
           shuffle_grid(field.seed);
-        browse(ALL_ALBUMS, wall_album(wall));
+        browse(ALL_ALBUMS, a);
         speed = 0;
         page = WALL;
         save_theme();
       }
-    } else if (y >= 236 && y < 278 && abs(x - 180) < 122)
+    } else if (slot >= 196 && slot < 245)
       settings();
-    else if (y >= 278 && y < 320 && abs(x - 180) < 99)
+    else if (slot >= 245 && slot < 294 && y < 345)
       quit = 1;
   } else if (page >= COVER) {
     if (horizontal) {
@@ -473,7 +501,7 @@ static void classic_touch(int x, int y, int down) {
         opening = 0;
         page = WALL;
       } else
-        list(queue);
+        queue_list();
     } else if (abs(dy) > 38 && abs(dy) > abs(dx) * 1.15f) {
       page =
           COVER + wrap((int)page - COVER + (dy < 0 ? 1 : -1), INFO - COVER + 1);
@@ -484,12 +512,14 @@ static void classic_touch(int x, int y, int down) {
     } else if (page == INFO && !d.moved && abs(y - 157) < 17) {
       list(queue);
     } else if (page == INFO && !d.moved && abs(y - 254) < 29) {
-      if (abs(x - 149) < 79) {
+      if (abs(x - 88) < 26)
+        choose(queue, song);
+      else if (abs(x - 180) < 65) {
         order = (order + 1) % 4;
         save_playback();
         reset_shuffle();
-      } else if (hypotf(x - 263, y - 254) < 31)
-        list(queue);
+      } else if (hypotf(x - 272, y - 254) < 27)
+        queue_list();
     } else if (page == COVER && !d.moved) {
       if (abs(x - 180) > 55 && lastTap && now - lastTap < 320 &&
           (tx - 180) * (x - 180) > 0 && hypotf(x - tx, y - ty) < 48) {
@@ -512,6 +542,12 @@ static void classic_touch(int x, int y, int down) {
   }
 }
 static void touch(int x, int y, int down) {
+  if (down && !d.down)
+    toast_until = 0;
+  if (page != MENU)
+    menu_scroll = 0;
+  if (page != LIST)
+    action = -1;
   if (down && lib.count) pending_focus = 0;
   if (page == WALL && roaming())
     grid_input(x, y, down);
@@ -531,7 +567,7 @@ static void primary(int y, const char *title) {
   ink = saved;
 }
 static void menu_row(int y, const char *title) {
-  label(180, y, 224, 17, 0, pressed(y, 224, 48) ? 140 : 256, "%s", title);
+  label(180, y, 224, 20, 0, pressed(y, 224, 48) ? 140 : 256, "%s", title);
   if (y != 287)
     pill(180, y + 28, 202, 2, 0, ink, 26);
 }
@@ -606,7 +642,15 @@ static void match_screen(void) {
 static void sleeve(int slot, int x, int y, int size, float angle, int alpha,
                    int center) {
   int a = wall_album(slot);
-  if (shelf == ARTISTS) {
+  if (shelf == PLAYLISTS) {
+    Mix *m = &mixes.items[wrap(slot, mixes.count)];
+    if (m->tiles)
+      collage(m->art, m->tiles, x, y, size, angle, alpha, center);
+    else {
+      pill(x, y, size, size, 14, ink, alpha / 7);
+      label(x, y, size, 52, 0, alpha, "♫");
+    }
+  } else if (shelf == ARTISTS) {
     Artist *artist = &people[wrap(slot, person_count)];
     collage(albums + artist->first, artist->count, x, y, size, angle, alpha,
             center);
@@ -641,11 +685,16 @@ static void draw_wall(int slot) {
   if (alpha) {
     int down = pressed(37, 144, 46);
     label(171, 37 + down, 126, 16, 0, down ? alpha / 2 : alpha, "%s",
-          shelf == ARTISTS       ? "艺术家"
+          shelf == PLAYLISTS     ? "播放列表"
+          : shelf == ARTISTS     ? "艺术家"
           : shelf == DISCOGRAPHY ? people[person].name
                                  : "我的音乐");
     chevron(shelf == DISCOGRAPHY ? 244 : 215, 38 + down, alpha * 4 / 5);
-    if (a < 0) {
+    if (shelf == PLAYLISTS && slot < 0) {
+      label(180, 175, 264, 17, 0, 220, "请在电脑上创建播放列表");
+      return;
+    }
+    if (a < 0 && shelf != PLAYLISTS) {
       if (scanning) {
         sync_status(165, 204, 21);
         return;
@@ -657,21 +706,26 @@ static void draw_wall(int slot) {
             scan_state < 0 ? "在设置中重试" : "请先在系统中更新曲库");
       return;
     }
-    Track *t = track(a, 0);
-    const char *name = shelf == ARTISTS ? people[slot].name : t->album;
+    Track *t = a < 0 ? NULL : track(a, 0);
+    const char *name = shelf == PLAYLISTS ? mixes.items[slot].name
+                       : shelf == ARTISTS ? people[slot].name
+                                          : t->album;
     if (!d.down && !speed && position == wall)
       focus_label(180, 302, 226, 22, 0, alpha, name, a, now, 36);
     else {
       reset_text();
       label(180, 302, 226, 22, 0, alpha, "%s", name);
     }
-    if (shelf == ARTISTS)
+    if (shelf == PLAYLISTS)
+      label(180, 328, 172, 16, 0, alpha * 4 / 5, "%d 首歌曲",
+            mixes.items[slot].valid);
+    else if (shelf == ARTISTS)
       label(180, 328, 172, 16, 0, alpha * 4 / 5, "%d 张专辑",
             people[slot].count);
     else
       label(180, 328, 172, 16, 0, alpha * 4 / 5, "%s", t->artist);
   }
-  if (a < 0)
+  if (a < 0 && shelf!=PLAYLISTS)
     return;
   float k = dt >= 530 ? bounce : press;
   float diff = center - position;
@@ -683,6 +737,7 @@ static void draw_wall(int slot) {
     orbit_meter(position / wall_count(), opacity);
   }
 }
+#include "mixdraw.inc"
 static void render(void) {
   static int last_page = -1;
   if (last_page != (int)page || d.down) {
@@ -720,67 +775,11 @@ static void render(void) {
     if (scanning && wall_count() && !d.down && !speed)
       sync_bar(55, 94);
   } else if (page == MENU) {
-    background(roaming() ? grid_at(180, 180, 1) : a);
-    label(180, 39, 192, 16, 0, 230, "‹  %s", roaming() ? "漫游" : shelf_name());
-    if (queue >= 0) {
-      cover(queue, 110, 86, 36, 0, 256, 7);
-      label(140, 76, 130, 15, -1, 256,
-            status == STOPPED ? "已播完" : status == PAUSED ? "已暂停" : "正在播放");
-      label(140, 96, 130, 14, -1, 202, "%s", current()->title);
-    } else
-      label(180, 86, 210, 16, 0, 150, "暂无播放记录");
-    const char *rows[] = {roaming() ? "回到经典" : "我的音乐", "艺术家",
-                          roaming() ? "漫游设置" : "进入漫游", "设置",
-                          "退出 Orbit"};
-    for (int i = 0; i < 5; i++) {
-      int y = 131 + i * 42;
-      pill(180, y - 21, i == 4 ? 152 : 206, 2, 0, ink, 28);
-      label(180, y, 210, 17, 0,
-            pressed(y, 210, 42) || (i == 2 && !lib.count) ? 140 : 256, "%s",
-            rows[i]);
-    }
+    menu_draw(a);
   } else if (page == MATCH || page == PREVIEW) {
     match_screen();
   } else if (page == LIST) {
-    background(view);
-    int focus = clamp((scroll + 108 + 27) / 54, 0, length(view) - 1);
-    for (int i = scroll < 0 ? 0 : scroll / 54; i < length(view); i++) {
-      int y = 72 + i * 54 - scroll;
-      if (y < 82)
-        continue;
-      if (y > 342)
-        break;
-      int inset = clamp(190 - sqrtf(32400 - (y - 180) * (y - 180)), 22, 140);
-      Track *t = track(view, i);
-      int alpha = clamp((180 - abs(y - 180)) * 4, 0, 256);
-      if (view == queue && song == i) {
-
-        for (int j = -2; j <= 2; j++)
-          pill(inset + 17 + j * 4, y, 2, 8 + ((j + 2) * 7 + elapsed / 145) % 13,
-               0, ink, 240);
-      } else
-        label(inset + 17, y, 32, 13, 0, alpha * 4 / 5, "%02d", i + 1);
-      int size = (view == queue && song == i) ? 19 : 18;
-      if (i == focus && !d.down)
-        focus_label(inset + 38, y, 360 - inset * 2 - 94, size, -1, alpha,
-                    t->title, lib.count + lib.albums[view].first + i, now, 36);
-      else
-        label(inset + 38, y, 360 - inset * 2 - 94, size, -1, alpha, "%s",
-              t->title);
-      label(355 - inset, y, 47, 13, 1, alpha * 4 / 5, "%d:%02d",
-            t->seconds / 60, t->seconds % 60);
-      if (i + 1 < length(view))
-        pill(199, y + 27, 322 - inset * 2, 2, 0, ink, 28);
-    }
-    int st = status;
-    int same =
-        view == queue && (st == PLAYING || st == PAUSED || st == OPENING);
-    capsule(180, 44, 144, 38, pressed(44, 150, 42), 1);
-    Color saved = ink;
-    ink = paper;
-    label(180, 44, 138, 16, 0, 256, "%s",
-          same ? (st == PAUSED ? "继续播放" : "返回播放页") : "播放专辑");
-    ink = saved;
+    list_draw();
   } else {
     Track *t = current();
     int sec = t->seconds;
@@ -840,16 +839,18 @@ static void render(void) {
             lossless ? "无损  " : "", t->format, bits, t->rate / 1000.);
       const char *names[] = {"顺序播放", "专辑循环", "单曲循环", "随机播放"};
       int down =
-          d.down && !d.moved && abs(d.x - 149) < 79 && abs(d.y - 254) < 29;
-      capsule(149, 254, 156, 52, down, 1);
+          d.down && !d.moved && abs(d.x - 180) < 65 && abs(d.y - 254) < 29;
+      sign_button(88, 254, 48, 1);
+      capsule(180, 254, 134, 52, down, 1);
       Color saved = ink;
       ink = paper;
       order_icon(order, 254 + down);
-      label(164, 254 + down, 98, 17, 0, 256, "%s", names[order]);
+      label(195, 254 + down, 94, 17, 0, 256, "%s",
+            mix_queue >= 0 && order == 1 ? "列表循环" : names[order]);
       ink = saved;
-      capsule(263, 254, 52, 52,
-              d.down && !d.moved && hypotf(d.x - 263, d.y - 254) < 31, 0);
-      queue_icon(263, 254);
+      capsule(272, 254, 48, 48,
+              d.down && !d.moved && hypotf(d.x - 272, d.y - 254) < 31, 0);
+      queue_icon(272, 254);
     }
   }
   if (d.down && d.moved && !d.seek && pull != 2 &&
@@ -857,6 +858,15 @@ static void render(void) {
     int dx = d.last - d.x;
     if (abs(dx) > 18 && (dx > 0 || page != LIST))
       pill(dx > 0 ? 10 : 350, 180, 6, 52, 3, 0xffffff, 170);
+  }
+  if (sheet)
+    draw_sheet();
+  if (now < toast_until) {
+    pill(180, 180, 258, 46, 23, 0x161619, 228);
+    Color saved = ink;
+    ink = 0xffffff;
+    label(180, 180, 237, 16, 0, 256, "%s", toast);
+    ink = saved;
   }
   if (now < volume_until)
     volume_overlay(volume, max_volume);
@@ -979,6 +989,7 @@ int run(int test) {
     if (source->catalog(&lib) || !reserve_views(&lib))
       return 6;
     group_artists();
+    reload_mixes();
     return regression(0);
   }
   if (!test) turns = system_turns();
@@ -987,6 +998,7 @@ int run(int test) {
   if (source->catalog(&lib) || !reserve_views(&lib))
     free_library(&lib);
   group_artists();
+  reload_mixes();
   int rc = 0;
 
   if (test)
@@ -1009,7 +1021,17 @@ int run(int test) {
       save_volume(0);
       check_wifi();
       int syncing = scanning;
-      apply_scan();
+      if (!sheet) {
+        int mw = wall, ms = scroll;
+        apply_scan();
+        if (syncing && !scanning && scan_state == 1) {
+          if (shelf == PLAYLISTS)
+            position = wall = mw;
+          reload_mixes();
+          if (mix_view >= 0)
+            scroll = clip_mix_scroll(ms, list_count());
+        }
+      }
       if (syncing && !scanning && pending_focus && page == WALL && queue < 0) {
         if (scan_state == 1)
           restore_album();
@@ -1021,6 +1043,7 @@ int run(int test) {
         dirty = 1;
       int was_off = off;
       inputs();
+      row_hold();
       tick_hold();
       if (rescan)
         refresh();
@@ -1069,7 +1092,7 @@ int run(int test) {
              elapsed != lyric_painted_ms && now - paint >= (sweeping ? 48 : 180)) ||
             ((page == LIST || page == PREVIEW) && st == PLAYING && now - paint >= 180))
           dirty = 1;
-        int *timers[] = {&index_until, &volume_until, &opening};
+        int *timers[] = {&index_until, &volume_until, &opening, &toast_until};
         for (unsigned i = 0; i < sizeof timers / sizeof timers[0]; i++)
           if (*timers[i] && now >= *timers[i]) {
             *timers[i] = 0;
