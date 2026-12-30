@@ -10,6 +10,16 @@ async page=>{
   await page.waitForTimeout(300)
   await page.locator('#case').screenshot({path:'mix-'+name+'.png'})
  }
+ const holdRow=async (level,label)=>{
+  const {x,y,width,height}=await page.locator('#screen').boundingBox()
+  await page.mouse.move(x+width*.5,y+height*level)
+  await page.mouse.down()
+  await page.waitForTimeout(640)
+  const action=page.locator('.open .operate')
+  if(await action.getAttribute('aria-label')!==label)throw Error('wrong long press action')
+  await page.mouse.up()
+  await check('page===1&&!document.getElementById("sheet")&&document.querySelectorAll(".open").length===1')
+ }
  const swipe=async (direction,level=.5)=>{
   const {x,y,width,height}=await page.locator('#screen').boundingBox()
   await page.mouse.move(x+width*.5,y+height*level)
@@ -23,7 +33,12 @@ async page=>{
  await click('#mixName');await click('#a0')
  await swipe(-1,.28);await shot('remove')
  await swipe(1);await check('page===1&&!document.querySelector(".open")')
- await swipe(-1,.28);await click('.open .operate');await click('#confirmRemove')
+ await holdRow(.28,'移除');await click('.open .operate');await click('#dismiss')
+ await check('!document.getElementById("notice")&&item().rows.length===8')
+ await holdRow(.28,'移除');await click('.open .operate');await click('#confirmRemove')
+ await check('document.getElementById("notice").textContent==="已从「我的收藏」移除"')
+ await shot('removed')
+ await page.locator('#notice').waitFor({state:'detached'})
  await check('item().rows.length===7&&item().id===4&&item().rows[3].a===library[0]')
  await click('.row');await tab('信息');await shot('info')
  await click('#addSong');await page.keyboard.press('Escape')
@@ -32,7 +47,8 @@ async page=>{
  await check('queueMix.rows[7].a===active&&queueMix.rows[7]!==entry')
  await click('#queue');await check('listMix===queueMix')
  await tab('专辑列表');await click('#art button')
- await swipe(-1);await shot('add');await click('.open .operate');await click('#choices button')
+ await swipe(-1);await shot('add');await swipe(1)
+ await holdRow(.5,'添加');await click('.open .operate');await click('#choices button')
  await check('mixes[0].rows.length===9&&playing')
  await click('#addAlbum');await click('#choices button:last-child')
  await check('mixes[3].rows.length===12')
@@ -52,5 +68,5 @@ async page=>{
  await check('playing&&!queueMix.rows.includes(entry)')
  await page.evaluate(()=>skip(1,true))
  await check('entry===queueMix.rows[1]')
- return 'PASS playlist wall, swipe, duplicates, first color, adding album and songs, queue and stop'
+ return 'PASS playlist wall, swipe and hold, removal feedback, duplicates, first color, adding album and songs, queue and stop'
 }

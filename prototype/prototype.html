@@ -230,7 +230,7 @@ header div{flex-wrap:wrap;justify-content:center}
 .row.open .operate{transform:none;opacity:1;pointer-events:auto}
 .operate svg{width:21px;height:21px;opacity:.84}
 #confirmRemove{color:#9c3025;background:#ffe3de}
-.row.open span:last-child{visibility:hidden}
+.row.open span:last-child{visibility:hidden;pointer-events:none}
 .row.open>div{transform:translateX(-22px)}
 .row.open:after{translate:-22px}
 .row.open span:first-child{opacity:0}
@@ -569,6 +569,7 @@ function removeEntry(i){
   }
   m.rows.splice(i,1);refreshMix(m);closeSheet();bg(m.id)
   renderList(offset)
+  notice('已从「'+m.name+'」移除')
  }
 }
 function playMix(m,r=available(m)[0]){
@@ -610,6 +611,20 @@ function skipMix(delta,auto){
 }
 const plus='<svg viewBox="0 0 24 24"><path d="M12 4v16M4 12h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>'
 const minus='<svg viewBox="0 0 24 24"><path d="M4 12h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>'
+function revealRow(row){
+ if(row.classList.contains('open'))return
+ foldRow()
+ row.classList.add('open')
+}
+function armRow(d){
+ holdTimer=setTimeout(()=>{
+  if(drag!==d||blocked||!d.row.isConnected||$('detail').scrollTop!==d.scroll)return
+  blocked=true
+  d.kind='rowHeld'
+  rim.setPointerCapture(d.id)
+  revealRow(d.row)
+ },530)
+}
 function foldRow(){
  const row=document.querySelector('.row.open')
  row?.classList.remove('open');return !!row
@@ -1172,7 +1187,7 @@ function show(p,visible=false){
  bg(p===3||p>=5?current().id:p===1?(listMix||listAlbum).id:count?item().id:null)
  $('hint').innerHTML={
   0:shelf==='mixes'?'横滑切换播放列表 · 轻点看曲目 · 长按封面播放<br><span>背景取自首曲专辑 · 周末留声为空列表</span>':shelf==='artists'?'轻点艺术家查看专辑 · 顶部菜单返回我的音乐':count?'横滑翻专辑 · 沿外圈转动看进度 · 轻点封面看曲目 · 长按松手播放<br><span>顶部下拉进设置 · 滑行中轻点刹停</span>':'暂无本地音乐，请调整模拟专辑数量',
-  1:listMix?'左滑单曲后点 − 移除 · 右滑收起或返回<br><span>同一首歌可出现多次，每次仅移除选中的一条</span>':'上下滚动 · 点歌播放 · 右滑返回'+(listOrigin===3?'播放页':inField?'漫游':'专辑墙')+'<br><span>左滑添加单曲 · 顶部 ＋ 添加整张专辑</span>',
+  1:listMix?'左滑或长按单曲，点 − 移除 · 右滑收起或返回<br><span>同一首歌可出现多次，每次仅移除选中的一条</span>':'上下滚动 · 点歌播放 · 右滑返回'+(listOrigin===3?'播放页':inField?'漫游':'专辑墙')+'<br><span>左滑或长按单曲，点 ＋ 添加 · 顶部 ＋ 添加整张专辑</span>',
   3:['轻点切换播控 · 双击两侧切歌 · 外圈顺时针快进，逆时针快退','自动高亮 · 空格暂停','＋ 添加歌曲 · 中间切换顺序 · 右侧打开列表'][mode]+'<br><span>上下滑循环切换 · 左滑看曲目 · 右滑回'+(shelf==='mixes'?'播放列表':inField?'漫游':'专辑墙')+'</span>',
   4:'选择「设置」管理 Wi-Fi、音量和封面缓存',
   5:'右滑返回歌词',
@@ -1306,6 +1321,7 @@ rim.onpointerdown=e=>{
  cancelAnimationFrame(frame)
  drag={row:e.target.closest('.row'),braking,id:e.pointerId,start:p,last:p,origin:pos,scroll:$('detail')?.scrollTop,kind:page===1?'list':page===0&&p.r>=156?'rim':'slide',angle:0,v:0,dir:0}
  if([0,1,3].includes(page)&&p.y< -154&&Math.abs(p.x)<76)drag.kind='pull'
+ if(drag.kind==='list'&&drag.row&&!e.target.closest('.operate'))armRow(drag)
  if(page===0&&(!count||e.target.closest('.top'))&&drag.kind!=='pull'){drag=null;return}
  if(page===0&&drag.kind!=='pull'){
   const cover=e.target.closest('#art button')
@@ -1327,6 +1343,7 @@ rim.onpointermove=e=>{
  const d=drag
  if(!d||e.pointerId!==d.id)return
  const p=point(e),dx=d.start.x-p.x,dy=d.start.y-p.y,dt=Math.max(5,p.t-d.last.t)
+ if(d.kind==='rowHeld')return
  if(d.kind==='sheet'){d.last=p;return}
  if(d.kind==='roam')return moveRoam(d,p)
  if(!blocked&&d.edge){
@@ -1348,7 +1365,7 @@ rim.onpointermove=e=>{
   if(d.kind==='slide'&&Math.abs(dy)>Math.abs(dx)*1.25)d.kind='ignore'
  }
  if(page===1&&d.kind==='list'&&d.row&&dx>15&&dx>Math.abs(dy)*1.15){
-  if(!d.row.classList.contains('open')){foldRow();d.row.classList.add('open')}
+  revealRow(d.row)
  }
  if((page===1&&dx<0||page===3)&&d.kind!=='seek'&&d.kind!=='pull'&&Math.abs(dx)>20&&Math.abs(dx)>Math.abs(dy))screenEl.dataset.edge=dx<0?'left':'right'
  if(d.kind==='list'&&e.pointerType!=='touch'&&Math.abs(dy)>Math.abs(dx))$('detail').scrollTop=d.scroll+dy
@@ -1390,6 +1407,11 @@ function release(e){
   if(e.type==='pointerup'&&d.last.x-d.start.x>38&&d.last.x-d.start.x>Math.abs(d.last.y-d.start.y)){blocked=true;closeSheet()}
   return
  }
+ if(d.kind==='rowHeld'){
+  drag=null
+  if(e.type==='pointercancel')foldRow()
+  return
+ }
  if(d.kind==='roam')return endRoam(d,e)
  if(d.artist&&!blocked&&e.timeStamp-d.start.t>=530){blocked=true;drag=null;return}
  if(d.braking&&!blocked){blocked=true;drag=null;return}
@@ -1407,7 +1429,7 @@ function release(e){
  if(d.kind==='pull'){if(!cancel&&dy< -62&&-dy>Math.abs(dx)*1.3)settings();return}
  if(page===1&&d.row&&blocked&&dx>0){
   if(cancel||dx<38||dx<Math.abs(dy)*1.15)foldRow()
-  else{foldRow();d.row.classList.add('open')}
+  else revealRow(d.row)
  }
  if(page===3||page===1||page>=5){
   if(cancel||!blocked)return
