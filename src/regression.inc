@@ -2,7 +2,7 @@
 static void save_frame(const char *name) {
   render();
   char path[100];
-  snprintf(path, sizeof path, "orbit081-%s.raw", name);
+  snprintf(path, sizeof path, "orbit071-%s.raw", name);
   FILE *f = fopen(path, "wb");
   if (f) {
     fwrite(screen, sizeof screen, 1, f);

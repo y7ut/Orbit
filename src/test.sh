@@ -1,9 +1,9 @@
 #!/bin/sh
 # Run on the DISC only through the firmware app handover.
 set -eu
-cd /tmp/sdcard/apps/Orbit081-check
+cd /tmp/sdcard/apps/Orbit071-check
 ulimit -c 0
-exec >/tmp/orbit081-test.log 2>&1
+exec >/tmp/orbit071-test.log 2>&1
 cat /proc/asound/card0/pcm3p/sub0/status
 grep -q "^closed" /proc/asound/card0/pcm3p/sub0/status || { echo "rc=4"; exit 4; }
 rc=0
