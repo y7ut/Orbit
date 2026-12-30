@@ -1,4 +1,4 @@
-prototype/prototype.html PASS Orbit · Beta 0.7.5 · SNOWSKY DISC
+prototype/prototype.html PASS Orbit · Beta 0.7.6 · SNOWSKY DISC
 menu PASS 18px regular, five visible rows, partial sixth row, edge fades, drag suppression and pinned back
 playlists PASS playlist wall playable count, swipe and hold, removal feedback, duplicates, first color, adding album and songs, queue and stop
 queue PASS duplicate row, detached info, valid count, shuffle history, bottom edge

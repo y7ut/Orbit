@@ -8,6 +8,7 @@ Color ink, paper, screen[360 * 360];
 
 #include "art.inc"
 #include "tests/collage.inc"
+#include "tests/squares.inc"
 int GetAudioMediaInfo(char *path, struct MediaInfo **out) {
   if (strstr(path,"bad-audio")) return 0;
   struct MediaInfo *m = *out = calloc(1, sizeof *m);
@@ -35,6 +36,7 @@ static void update(int n, int hits) {
 #include "tests/catalog.inc"
 int main(void) {
   check_collage();
+  check_squares();
   decoder = dlopen(NULL, RTLD_NOW);
   unsigned char tag[] = {1, 255, 254, 0xac, 0x51, 0xf3, 0x81, 0, 0};
   char dst[160];

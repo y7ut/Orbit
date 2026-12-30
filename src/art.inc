@@ -29,12 +29,13 @@ typedef struct {
 } Preview;
 #define PREVIEW_COUNT 16
 static Preview preview_storage[PREVIEW_COUNT], *previews[PREVIEW_COUNT], staging[2];
+#include "squares.inc"
 static void init_previews(void) {
+  init_squares();
   for (int i=0; i<PREVIEW_COUNT; i++) previews[i]=preview_storage+i;
 }
 static Preview *decoding = staging, *available_preview = staging+1;
 static unsigned preview_age[PREVIEW_COUNT], preview_tick;
-static unsigned art_generation;
 #include "collage.inc"
 static int tick, frame_time, moving, transition, last_theme;
 // Bounded palette cache, independent of the number of library entries.
@@ -49,6 +50,7 @@ static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t wake = PTHREAD_COND_INITIALIZER;
 typedef struct {
   Track t;
+  int square;
   char path[48];
 } Job;
 // Three visible sleeves plus one adjacent four-way collage.
@@ -259,13 +261,19 @@ static void *work(void *unused) {
     pthread_mutex_unlock(&lock);
     obtain(&j);
     strcpy(decoding->path, j.path);
-    Box filter={0};
-    for(int y=0;y<MASTER;y++)
-      area_row(&filter,decoding->pixels,THUMB,MASTER,y,NULL,0,incoming->image.pixels+y*MASTER);
+    if (j.square)
+      grid_preview(decoding->pixels,incoming->image.pixels);
+    else {
+      Box filter={0};
+      for(int y=0;y<MASTER;y++)
+        area_row(&filter,decoding->pixels,THUMB,MASTER,y,NULL,0,incoming->image.pixels+y*MASTER);
+    }
     for(int y=0;y<TILE;y++)for(int x=0;x<TILE;x++){
       Color *p=decoding->pixels+(2*y)*THUMB+2*x;
       decoding->tile[y*TILE+x]=mix_rgb(mix_rgb(p[0],p[1],128),mix_rgb(p[THUMB],p[THUMB+1],128),128);
     }
+    building->path[0] = 0;
+    if (j.square) resize_square(building,decoding);
     pthread_mutex_lock(&lock);
     while (done && !ending && !clear && !resize)
       pthread_cond_wait(&wake,&lock);
@@ -277,6 +285,9 @@ static void *work(void *unused) {
     Preview *small = available_preview;
     available_preview = decoding;
     decoding = small;
+    Square *old = finished_square;
+    finished_square = building;
+    building = old;
     done = accept_completed = 1;
   }
   pthread_mutex_unlock(&lock);
@@ -315,7 +326,7 @@ void art_stop(void) {
   running = 0;
 }
 static void invalidate_art(void) {
-  art_generation++;
+  for (int i=0; i<SQUARE_COUNT; i++) squares[i]->used = 0;
   for (int i = 0; i < PANELS; i++) panels[i].count = 0;
   for (int i = 0; i < PREVIEW_COUNT; i++) previews[i]->path[0] = 0;
   for (int i = 0; i < 2; i++) pool[i]->age = 0;
@@ -374,6 +385,7 @@ int art_poll(void) {
     previews[dest] = available_preview;
     available_preview = retired;
     preview_age[dest] = ++preview_tick;
+    publish_square();
     a->age = ++tick;
     done = 0;
     changed = 1;
@@ -400,7 +412,7 @@ static Preview *preview_for(int id) {
     }
   return NULL;
 }
-static void request_art(int id) {
+static void request_image(int id, int square) {
   if (!running || cache_busy || nwanted == ART_JOBS) return;
   const char *path = lib.albums[id].art;
   for (int i = 0; i < nwanted; i++)
@@ -411,11 +423,16 @@ static void request_art(int id) {
   else if (!strcmp(path,loading)) accept_loading = 1;
   else {
     Job *j = jobs + njobs++;
+    j->square = square;
     j->t = lib.tracks[lib.albums[id].first];
     strcpy(j->path,path);
     pthread_cond_signal(&wake);
   }
   pthread_mutex_unlock(&lock);
+}
+static void request_art(int id) { request_image(id,0); }
+void prime_square(int id) {
+  if (!square_for(id)) request_image(id,1);
 }
 static Image *art(int id) {
   for (int i = 0; i < 2; i++)

@@ -25,6 +25,7 @@ static int nearest(float f){return (int)floorf(f+.5f);}
 #define chevron(...)
 #define cover(...)
 #define reset_text(...)
+#define prime_square(...) ((void)0)
 #define mosaic(...) 0
 #define play_album(...)
 #define list(...)

@@ -3,8 +3,8 @@
 typedef struct {
   int enabled, drift, pace, shade, count, *order;
   unsigned seed;
-  float x, y, vx, vy;
-  int handle, braking, hit, missing, cx, cy, selected, returning;
+  float x, y, vx, vy, travel_x, travel_y;
+  int handle, braking, hit, missing, visible, cx, cy, selected, returning;
 } Roam;
 static Roam field = {.drift = 1, .pace = 1, .shade = 1};
 #include "capacity.h"
@@ -33,6 +33,7 @@ static void shuffle_grid(unsigned seed) {
     field.order[j] = i;
   }
   field.x = field.y = field.vx = field.vy = 0;
+  field.travel_x = field.travel_y = 0;
 }
 static void save_theme(void) {
   if (silent)
@@ -62,6 +63,9 @@ static void load_theme(void) {
   shuffle_grid(seed ? seed : (unsigned)time(NULL));
 }
 static void move_grid(float dx, float dy) {
+  // Accumulate actual motion, including input samples across a wrap.
+  field.travel_x += dx;
+  field.travel_y += dy;
   // Two row periods keep parity across odd-sized libraries.
   float period = 139.f * lib.count;
   field.x = remainderf(field.x + dx, period);
@@ -91,16 +95,13 @@ static int grid_at(int x, int y, int nearest_tile) {
   }
   return grid_id(row, col);
 }
-static void draw_grid(void) {
-  if (field.count != lib.count)
-    shuffle_grid(field.seed);
-  background(-1);
-  field.missing = 0;
-  int mid = nearest(-field.y / 139.f);
+// Use the same stagger, rounding and circular clipping for predicted views.
+static void grid_view(float ox, float oy, int ahead) {
+  int mid = nearest(-oy / 139.f);
   static const int steps[] = {0, -1, 1, -2, 2};
   for (int i = 0; i < 5; i++) {
-    int row = mid + steps[i], y = roundf(180 + field.y + 139 * row);
-    float shift = field.x + (wrap(row, 2) ? 0 : 69.5f);
+    int row = mid + steps[i], y = roundf(180 + oy + 139 * row);
+    float shift = ox + (wrap(row, 2) ? 0 : 69.5f);
     int center = nearest(-shift / 139.f);
     for (int j = 0; j < 5; j++) {
       int col = center + steps[j], x = roundf(180 + shift + 139 * col);
@@ -108,8 +109,35 @@ static void draw_grid(void) {
           dy = clamp(abs(y - 180) - 67, 0, 500);
       if (dx * dx + dy * dy >= 180 * 180)
         continue;
+      if (ahead) {
+        prime_square(grid_id(row,col));
+        continue;
+      }
+      field.visible++;
       field.missing += !mosaic(grid_id(row, col), x, y);
     }
+  }
+}
+static void draw_grid(void) {
+  if (field.count != lib.count)
+    shuffle_grid(field.seed);
+  background(-1);
+  field.visible = field.missing = 0;
+  grid_view(field.x,field.y,0);
+  float dx=field.travel_x, dy=field.travel_y;
+  field.travel_x = field.travel_y = 0;
+  if (!dx && !dy && field.drift && !d.down && !field.returning) {
+    dx=-1;
+    dy=-.4f;
+  }
+  float distance=hypotf(dx,dy);
+  if (distance > .001f) {
+    // Always enqueue the visible set first. At speed, cover two successive
+    // leading edges. Slow drift needs only its next row and column.
+    float lead=fminf(139.f,fmaxf(75.f,distance*4.f))/distance;
+    grid_view(field.x+dx*lead,field.y+dy*lead,1);
+    if (distance>8)
+      grid_view(field.x+dx*lead*2,field.y+dy*lead*2,1);
   }
   if (field.shade)
     shade_wall();

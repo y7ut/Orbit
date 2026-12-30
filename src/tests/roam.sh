@@ -28,9 +28,15 @@ static int action;
 static void play_album(int album){action=1;}
 static void list(int album){action=2;}
 static int mosaic(int,int,int);
+static int ahead[6000], primed;
+static void prime_square(int id) {
+  assert(id>=0 && id<lib.count);
+  primed=1;
+  ahead[id]=1;
+}
 #include "roam.inc"
 static int mosaic(int a,int x,int y){
- assert(a>=0&&a<lib.count);
+ assert(!primed && a>=0&&a<lib.count);
  assert(grid_at(x,y,0)==a);
  return 1;
 }
@@ -57,13 +63,30 @@ int main(void){
   for(int i=0;i<n;i++)assert(!seen[grid_id(0,i)]++);
   for(int j=0;j<100;j++){
    move_grid((j%3?-1:1)*12345.5f,7777.25f);
-   draw_grid();
+   primed=0; draw_grid();
    assert(grid_id(j,-j)==grid_id(j+2*n,n-j));
   }
  }
  assert(reserve_grid(6000));lib.count=6000;shuffle_grid(19);
  int all[6000]={0};for(int j=0;j<6000;j++)assert(!all[grid_id(0,j)]++);
  puts("PASS 6000 album roam permutation");
+ shuffle_grid(19);
+ field.drift=0;
+ for (int dir=-1;dir<=1;dir+=2) {
+   for (int i=0;i<6000;i++) ahead[i]=0;
+   primed=0;
+   move_grid(dir*30,dir*20);
+   draw_grid();
+   assert(primed && !field.travel_x && !field.travel_y);
+   assert(ahead[grid_at(180-dir*205,180-dir*140,1)]);
+   primed=0;
+   draw_grid();
+   assert(!primed);
+ }
+ field.drift=1;
+ draw_grid();
+ assert(primed && ahead[grid_at(260,212,1)]);
+ puts("PASS visible priority, diagonal prediction, reversal, rest and drift");
  shuffle_grid(19);grid_input(100,172,1);now=650;
  grid_input(140,210,1);grid_input(140,210,0);
  assert(field.x==40&&field.y==38);

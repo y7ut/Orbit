@@ -417,52 +417,22 @@ void orbit_meter(float turns, int opacity) {
     }
 }
 
-// Keep the active viewport and its neighbours at their exact display size.
-// Only the UI owns these tiles. Source decoding stays on the art worker.
-#define SQUARE 134
-typedef struct {
-  char path[48];
-  unsigned used;
-  Color pic[SQUARE*SQUARE];
-} Square;
-static Square squares[32];
-static unsigned stamp, square_generation;
-static Color *tile_pixels(int a) {
- const char *path=lib.albums[a].art;
- if (square_generation != art_generation) {
-   for (int i=0;i<32;i++) squares[i].used=0;
-   square_generation=art_generation;
- }
- Square *slot=squares;
- for(int i=0;i<32;i++){
-   if(squares[i].used&&!strcmp(path,squares[i].path)){
-     squares[i].used=++stamp;
-     return squares[i].pic;
-   }
-   if(squares[i].used<slot->used)slot=&squares[i];
- }
- Color *src=NULL;
- int size=THUMB;
- Preview *preview=preview_for(a);
- if(preview)src=preview->pixels;
- if(!src){
-  Image *im=art(a);
-  if(im==&fallback.image)return NULL;
-  src=im->pixels;size=MASTER;
- }
- Box box={0};
- for(int y=0;y<size;y++)area_row(&box,slot->pic,SQUARE,size,y,NULL,0,src+y*size);
- strcpy(slot->path,path);
- slot->used=++stamp;
- return slot->pic;
-}
 int mosaic(int album,int x,int y){
- Color *src=tile_pixels(album);
+ Square *tile = square_for(album);
+ Color *src = tile ? tile->pic : NULL;
+ if (tile) tile->used = ++stamp;
+ else request_image(album,1);
+ static unsigned char inset[SQUARE];
+ if (!inset[0]) {
+   for (int j=0; j<SQUARE; j++) {
+     int dy=abs(2*j-133)-100;
+     inset[j]=dy<=0?0:17-(int)(sqrtf(34*34-dy*dy)*.5f+.5f);
+   }
+ }
  x-=67;y-=67;
  for(int j=0;j<SQUARE;j++){
    if((unsigned)(y+j)>=360)continue;
-   int dy=abs(2*j-133)-100;
-   int edge=dy<=0?0:17-(int)(sqrtf(34*34-dy*dy)*.5f+.5f);
+   int edge=inset[j];
    int l=x+edge<0?-x:edge,r=x+SQUARE-edge>360?360-x:SQUARE-edge;
    if(l>=r)continue;
    Color *out=screen+360*(y+j)+(x+l);
@@ -474,9 +444,14 @@ int mosaic(int album,int x,int y){
 void shade_wall(void){
  static unsigned char mask[360*360];
  if(!mask[0]){
-  for(int y=0;y<360;y++)for(int x=0;x<360;x++){
-    float r=hypotf(x-180,y-180);
-    mask[y*360+x]=(unsigned char)fminf(126,fmaxf(0,(r-88)*1.36f));
+  // Reflect one octant around (180,180). The far edge at 360 is excluded.
+  for (int y=0; y<=180; y++) for (int x=0; x<=y; x++) {
+    float r=hypotf(x,y);
+    unsigned char a=(unsigned char)fminf(126,fmaxf(0,(r-88)*1.36f));
+    for (int sy=-1; sy<=1; sy+=2) for (int sx=-1; sx<=1; sx+=2) {
+      int u=180+sx*x, v=180+sy*y;
+      if (u<360 && v<360) mask[v*360+u]=mask[u*360+v]=a;
+    }
   }
  }
  for(int i=0;i<360*360;i++)if(mask[i])screen[i]=blend(screen[i],0,mask[i]);

@@ -2,7 +2,7 @@
 static void save_frame(const char *name) {
   render();
   char path[100];
-  snprintf(path, sizeof path, "orbit075-%s.raw", name);
+  snprintf(path, sizeof path, "orbit076-%s.raw", name);
   FILE *f = fopen(path, "wb");
   if (f) {
     fwrite(screen, sizeof screen, 1, f);
@@ -33,7 +33,9 @@ static int wait_play(int min_ms) {
 }
 #include "mixtest.inc"
 #include "artbench.inc"
+#include "roambench.inc"
 static int regression(int hardware) {
+  if (silent && !access(".roam-check", F_OK)) return roam_bench(hardware);
   if (!hardware && silent && !access(".art-check", F_OK)) return art_bench();
   if(silent&&!access(".mix-check", F_OK)) return mix_regression(hardware);
   if (hardware && silent && !access(".seek-check", F_OK)) {
