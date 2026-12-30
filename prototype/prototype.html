@@ -259,6 +259,12 @@ header div{flex-wrap:wrap;justify-content:center}
 #mixName+#detail{touch-action:none;padding:72px 0 126px;mask:linear-gradient(transparent 19%,black 24% 82%,transparent 91%)}
 #emptyNote{position:absolute;inset:125px 32px auto;line-height:2;font-size:16px}
 #emptyNote b{display:block;font-size:21px}
+#coverLab:not([hidden]){display:flex;flex-wrap:wrap;gap:7px;justify-content:center;align-items:center;max-width:96vw}
+#coverLab button{padding:9px 14px;border-radius:22px;background:#ffffffb8;border:1px solid #20221f22;font-size:13px}
+#coverLab button:first-child{background:#242520;color:white}
+#coverLab button:hover:not(:disabled){box-shadow:0 0 0 2px #e7653c66}
+body:has(#coverLab:not([hidden])) main{gap:16px;padding:16px 0}
+body:has(#coverLab:not([hidden])) #hint{margin-top:0}
 </style>
 <header><b><i></i>Orbit</b><small>BETA 0.7.4　 /　 SNOWSKY DISC</small><div><select id="rotation" aria-label="模拟系统屏幕方向"><option value="0">方向 0°</option><option value="90">90°</option><option value="180">180°</option><option value="270">270°</option></select><select id="network" aria-label="模拟歌词网络"><option value="off">模拟离线</option><option value="on">模拟在线</option><option value="none">无匹配结果</option></select><button id="volumeToggle" aria-controls="volumeHUD" aria-expanded="false">显示音量</button><button id="lock">熄屏</button><button id="scale">360 px</button><select id="scenario" aria-label="模拟歌单文件"><option value="many">多个歌单</option><option value="single">一个歌单</option><option value="none">没有歌单</option><option value="long">长歌单</option><option value="readonly">写入失败</option></select><button id="reopen">模拟重开</button><select id="size" aria-label="模拟本地专辑数量"></select></div></header>
 <main>
@@ -272,6 +278,10 @@ header div{flex-wrap:wrap;justify-content:center}
  <output id="volumeNumber" aria-label="音量"></output>
 </div></section></div></div>
 <div id="meters"><button hidden id="drift">暂停漂移</button><button hidden id="shuffleWall">重新洗牌</button><button hidden id="spot">聚光开</button><small>外圈进度 · 真机用 A</small><button data-style="orbit" aria-pressed="true">A　轨道</button><button data-style="marks">B　刻度</button><button data-style="badge">C　圆标</button></div>
+<div id="coverLab" hidden aria-label="0.7.5 封面模拟">
+<button id="runCovers">往返快滑</button><button id="otherShelf">看艺术家</button>
+<button id="tailEdit">末尾加一首</button><button id="swapArt">换首张封面</button>
+<button id="flushArt">清空缓存</button></div>
 <div id="hint"></div>
 </main>
 <footer><span>ORBIT　/　BETA 0.7.4</span><span>离线模拟 · 无音频 · 不发送请求</span><a href="README.md">使用与验收记录 ↗</a></footer>
@@ -489,12 +499,63 @@ function changeShelf(kind){
  show(0)
 }
 function title(){return shelf==='mixes'?'播放列表':roaming&&shelf==='albums'?'漫游':shelf==='detail'?person.name:shelf==='artists'?'艺术家':'专辑列表'}
+// Cache only the four displayed sources. Names and wall colours stay live.
+const artCache=new Map(), revisions=covers.map(()=>0)
+const sources=a=>(a.records||[a]).slice(0,4)
+const artKey=a=>'218/'+sources(a).map(r=>r.id+':'+revisions[r.id]).join('/')
+let warmFrame,lastBase,direction=1,returnTimer
 function sleeve(a){
- if(a.rows&&!a.records.length)return '<span class="emptyMix">♫</span>'
- if(!a.records||a.records.length===1)return image(a)
- const tiles=a.records.slice(0,4)
- return '<span class="tiles n'+tiles.length+'">'+tiles.map(image).join('')+'</span>'
+ const key=artKey(a),tiles=sources(a)
+ let html=artCache.get(key)
+ if(html)artCache.delete(key)
+ else html=!tiles.length?'<span class="emptyMix">♫</span>':tiles.length===1?image(tiles[0]):
+  '<span class="tiles n'+tiles.length+'">'+tiles.map(image).join('')+'</span>'
+ if(cap)artCache.set(key,html)
+ if(artCache.size>10)artCache.delete(artCache.keys().next().value)
+ return html
 }
+function warmNearby(base){
+ if(base===lastBase)return
+ if(lastBase!=null){
+  const step=base-lastBase
+  if(step%count)direction=Math.sign(Math.abs(step)>count/2?-step:step)
+ }
+ lastBase=base
+ cancelAnimationFrame(warmFrame)
+ if(count<=3||!cap)return
+ const pending=new Map()
+ for(const n of [2,3]){
+  const a=item(base+n*direction),key=artKey(a)
+  if(!artCache.has(key))pending.set(key,a)
+ }
+ warmFrame=requestAnimationFrame(()=>pending.forEach(a=>sleeve(a)))
+}
+function clearArt(){
+ cancelAnimationFrame(warmFrame);lastBase=null;artCache.clear()
+}
+function cancelTour(){clearTimeout(returnTimer)}
+function labNote(text){$('labNote').textContent=text}
+$('runCovers').onclick=()=>{
+ cancelTour()
+ const start=Math.round(pos)
+ settle(start+Math.min(count-1,8))
+ returnTimer=setTimeout(()=>settle(start),320)
+ labNote('向前快滑后折返 · 轻触圆屏可随时刹停')
+}
+$('otherShelf').onclick=()=>shelf==='mixes'?changeShelf('artists'):openMixes()
+$('tailEdit').onclick=()=>{
+ const m=item(),before=artKey(m)
+ m.rows.push({a:m.records[0],t:1});refreshMix(m);show(0)
+ labNote(before===artKey(m)?'曲目数已增加 · 拼图沿用原封面':'已重新拼图')
+}
+
+$('swapArt').onclick=()=>{
+ const id=item().id,next=covers[id]===originalArt[id]?(id+5)%12:id
+ covers[id]=originalArt[next];artwork[id].src=covers[id];themes[id]=originalThemes[next]
+ revisions[id]++;show(0);labNote(next===id?'已还原首张封面与背景':'首张封面与背景已更新 · 再点一次还原')
+}
+$('flushArt').onclick=()=>{clearArt();show(0);labNote('已清空模拟缓存 · 先绘制可见封面，再准备邻近封面')}
+screenEl.addEventListener('pointerdown',cancelTour,true)
 rebuild()
 function song(a,t){
  const i=mod(t+a.id*5,12),id=a.id
@@ -509,6 +570,7 @@ function bg(id){
  screenEl.style.setProperty('--ink','#fffdf9')
 }
 themes.push('#41464e')
+const originalArt=covers.slice(),originalThemes=themes.slice()
 // Each occurrence is a distinct object, even when paths are identical.
 let mixes=[],listMix=null,queueMix=null,entry=null,removedAt=0,albumOnly=false
 const available=m=>m.rows.filter(r=>!r.missing)
@@ -525,6 +587,10 @@ function seedMixes(){
   ['上班通勤',[[5,2],[2,0],[6,3]]],
   ['周末留声',[]]
  ]
+ if(location.hash==='#covers'&&library.length>=12){
+  for(const [i,name] of ['日落之前','海岸公路','雨夜电台','凌晨四点','城市散步','山间来信','午后放空','返航'].entries())
+   demo.push([name,Array.from({length:5+i},(_,t)=>[(i+2+t*5)%12,t%12])])
+ }
  mixes=demo.map(([name,pairs],index)=>{
   const rows=pairs.filter(([i])=>library[i]).map(([i,t])=>({a:library[i],t}))
   if(index===2&&library.length>7)rows.splice(1,0,{a:library[7],t:1,missing:true})
@@ -747,6 +813,11 @@ function layout(){
  if(!count||!$('art'))return
  const base=Math.round(pos),a=item(),art=$('art')
  wallTheme()
+ if(!$('coverLab').hidden){
+  $('runCovers').disabled=count<2
+  $('tailEdit').disabled=glide||!a.records.length
+  $('swapArt').disabled=glide||!a.records.length
+ }
  if(art.dataset.current!==String(a.index)){
   art.dataset.current=a.index
   $('info').innerHTML='<b>'+a.name+'</b><span>'+a.artist+'</span>';armText()
@@ -759,7 +830,7 @@ function layout(){
   const x=slot-pos,d=Math.abs(x)
   let el=$('a'+slot)
   if(!el){
-   el=document.createElement('button');el.id='a'+slot;el.innerHTML=sleeve(b);art.append(el)
+   el=document.createElement('button');el.id='a'+slot;el.dataset.key=artKey(b);el.innerHTML=sleeve(b);art.append(el)
    el.onclick=()=>el.step?settle(Math.round(pos)+el.step):shelf==='artists'?changeShelf('detail'):show(1)
   }
   el.step=k
@@ -767,6 +838,7 @@ function layout(){
   el.style.transform='perspective(580px) translate('+x*(166-15*d)+'px,'+(17*d*d)+'px) rotate('+x*12+'deg) rotateY('+(-x*38)+'deg) scale('+(1-.18*d)+')'
   el.style.filter='brightness('+Math.max(.35,1-.21*d)+')'
  }
+ warmNearby(base)
  for(const el of [...art.children])if(!used.has(+el.id.slice(1)))el.remove()
 }
 function settle(to){
@@ -1229,7 +1301,7 @@ function prefs(){
    updating=true;syncPercent=-2;prefs()
    const timer=setInterval(()=>{
     if(syncPercent===100){
-     clearInterval(timer);updated=true;updating=false;if(page===7)prefs();wallSync();return
+     clearInterval(timer);clearArt();updated=true;updating=false;if(page===7)prefs();wallSync();return
     }
     syncPercent+=2;wallSync()
     if(page===7 && $('update'))$('update').innerHTML=syncMarkup()
@@ -1237,13 +1309,16 @@ function prefs(){
   }
   $('leave').onclick=()=>{show(4);$('exit').click()}
  }else if(page===8){
-  $('limit').onclick=()=>{cap=cap===512?0:cap?cap*2:64;if(!cap)used=0;prefs()}
+  $('limit').onclick=()=>{cap=cap===512?0:cap?cap*2:64;if(!cap){used=0;clearArt()};prefs()}
   $('clear').onclick=()=>show(9)
- }else $('confirm').onclick=()=>{used=0;show(8)}
+ }else $('confirm').onclick=()=>{used=0;clearArt();show(8)}
 }
 $('network').addEventListener('change',()=>{if(page===7)prefs()})
 function back(){if($('sheet'))return closeSheet();if(foldRow())return;if(page>=7)return show(page===7?returnPage:page-1);show(page===1?listOrigin:page===6?5:page===5?3:0)}
 function show(p,visible=false){
+ cancelTour();cancelAnimationFrame(warmFrame);lastBase=null
+ const lab=location.hash==='#covers'&&p===0&&['mixes','artists'].includes(shelf)&&count>0
+ $('coverLab').hidden=!lab
  stopMixScroll()
  const menuOffset=$('sources')?.scrollTop||0
  closeSheet();$('notice')?.remove()
@@ -1252,7 +1327,7 @@ function show(p,visible=false){
  const inField=roaming&&shelf==='albums'&&count>0
  const returning=!controlsOpen&&inField&&p===0&&page===3&&mode===0&&$('disc')&&returnTile&&active===returnTile.a
  const angle=returning?getComputedStyle($('disc')).transform:null
- $('meters').hidden=p!==0||count<(inField?1:2)
+ $('meters').hidden=lab||p!==0||count<(inField?1:2)
  for(const id of ['drift','shuffleWall','spot'])$(id).hidden=!inField
  stopText()
  clearTimeout(lookupTimer);clearTimeout(holdTimer);cancelAnimationFrame(frame)
@@ -1304,6 +1379,11 @@ function show(p,visible=false){
  $('back').onclick=p===0?()=>show(4):back
  if(p===0){
   view.insertAdjacentHTML('beforeend',count?'<div id="art"></div><div id="info"></div><div id="wheel"></div><div hidden id="index"><svg viewBox="0 0 360 360"></svg></div>':shelf==='mixes'?'<div id="blank">请在电脑上创建播放列表</div>':'<div id="blank">暂无本地音乐</div>')
+  if(lab){
+   $('otherShelf').textContent=shelf==='mixes'?'看艺术家':'看歌单'
+   $('tailEdit').hidden=shelf!=='mixes'
+   $('hint').innerHTML='0.7.5 封面预览 · 横滑切换，轻触刹停，点封面进入列表<br><span id="labNote" aria-live="polite">圆屏外仅为模拟工具 · 不改动设备数据</span>'
+  }
   layout();wallSync()
  }else{
   view.insertAdjacentHTML('beforeend',`<div id="sources"><button id="now" ${active?'':'disabled'}>${active?image({...current(),name:''})+'<span>'+(playing?'正在播放':elapsed>=current().duration?'已播完':'已暂停')+'<small>'+current().title+'</small></span>':'暂无播放记录'}</button><button id="local">${inField?'回到经典':'我的音乐'}</button><button id="people">艺术家</button><button id="toMix">播放列表</button><button id="toRoam" ${library.length?'':'disabled'}>${inField?'漫游设置':'进入漫游'}</button><button id="scan">设置</button><button id="exit">退出 Orbit</button></div>`)
@@ -1635,12 +1715,17 @@ function previewBoundary(last){
  elapsed=current().duration-4
 }
 function openPreview(){
+ if(location.hash==='#covers'){
+  document.title='Orbit · 0.7.5 封面预览 · SNOWSKY DISC'
+  document.querySelector('header small').textContent='0.7.5 封面预览　 /　 SNOWSKY DISC'
+  document.querySelector('footer span').textContent='ORBIT　/　0.7.5 PREVIEW'
+ }
  if(location.hash==='#queue'&&mixes[0].rows.length>=5){
   openMixes();playMix(mixes[0],mixes[0].rows[4]);playing=false;mode=2;show(3);return
  }
  if(location.hash==='#browse'){openMixes();return}
  if(location.hash==='#menu'){show(4);return}
- if(location.hash==='#playlists')return openMixes()
+ if(['#covers','#playlists'].includes(location.hash))return openMixes()
  if(location.hash==='#artist-order'&&library.length===49){
   previewBoundary(false);return
  }
@@ -1663,8 +1748,8 @@ function openPreview(){
   historyTracks=[];future=[];show(3)
  }else switchWall(location.hash==='#roam')
 }
-window.onhashchange=openPreview
-if(['#queue','#menu','#playlists','#lyrics','#seek','#volume','#artist-order'].includes(location.hash))openPreview()
+window.onhashchange=()=>{if(location.hash==='#covers')configureMixes();openPreview()}
+if(['#covers','#queue','#menu','#playlists','#lyrics','#seek','#volume','#artist-order'].includes(location.hash))openPreview()
 else{
  if(!location.hash||location.hash==='#browse'){
   let scenario
