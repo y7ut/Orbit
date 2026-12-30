@@ -7,6 +7,7 @@ Color ink, paper, screen[360 * 360];
 #include "blend.inc"
 
 #include "art.inc"
+#include "tests/collage.inc"
 int GetAudioMediaInfo(char *path, struct MediaInfo **out) {
   if (strstr(path,"bad-audio")) return 0;
   struct MediaInfo *m = *out = calloc(1, sizeof *m);
@@ -33,6 +34,7 @@ static void update(int n, int hits) {
 }
 #include "tests/catalog.inc"
 int main(void) {
+  check_collage();
   decoder = dlopen(NULL, RTLD_NOW);
   unsigned char tag[] = {1, 255, 254, 0xac, 0x51, 0xf3, 0x81, 0, 0};
   char dst[160];
@@ -49,6 +51,11 @@ int main(void) {
   puts("UTF-16LE, truncated tags, size limit, fallback and valid title PASS");
   fixture("sandbox/card/music/two.flac");
   update(1, 0);
+  Album original = lib.albums[0];
+  fixture("sandbox/card/music/folder.png");
+  assert(!index_music() && strcmp(original.art,lib.albums[0].art));
+  assert(!unlink("sandbox/card/music/folder.png"));
+  assert(!index_music() && !strcmp(original.art,lib.albums[0].art));
   update(1, 1);
   fixture("sandbox/card/music/one.flac");
   update(1, 1); // copying a file alone cannot add a song
@@ -85,7 +92,7 @@ int main(void) {
   assert(!catalog(&lib) && lib.total == 1);
   puts("DB-only add/remove, duplicate, CUE, null, pipe, order, manual "
        "metadata, DB failure, missing mount PASS");
-  Image *im = &pending.image;
+  Image *im = &incoming->image;
   for (int v = 0; v < 256; v++) {
     for (int i = 0; i < PIXELS; i++)
       im->pixels[i] = v * 0x010101;

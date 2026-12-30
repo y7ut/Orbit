@@ -2,7 +2,7 @@
 static void save_frame(const char *name) {
   render();
   char path[100];
-  snprintf(path, sizeof path, "orbit074-%s.raw", name);
+  snprintf(path, sizeof path, "orbit075-%s.raw", name);
   FILE *f = fopen(path, "wb");
   if (f) {
     fwrite(screen, sizeof screen, 1, f);
@@ -32,7 +32,9 @@ static int wait_play(int min_ms) {
   return 0;
 }
 #include "mixtest.inc"
+#include "artbench.inc"
 static int regression(int hardware) {
+  if (!hardware && silent && !access(".art-check", F_OK)) return art_bench();
   if(silent&&!access(".mix-check", F_OK)) return mix_regression(hardware);
   if (hardware && silent && !access(".seek-check", F_OK)) {
     int a = 0;
@@ -809,7 +811,10 @@ static int regression(int hardware) {
   CHECK(wait_play(300))
   fprintf(stderr, "switch during library scan PASS\n");
   int start = clock_ms(), ts = elapsed, draws = 0;
+  art_hits = art_reads = 0;
+  int worst = 0;
   while (clock_ms() - start < 60000) {
+    int begin_frame = clock_ms();
     int step = (clock_ms() - start) / 85 % (2 * lib.count);
     position = wall = step < lib.count ? step : 2 * lib.count - 1 - step;
     apply_scan();
@@ -817,9 +822,12 @@ static int regression(int hardware) {
     render();
     present();
     draws++;
+    int cost = clock_ms()-begin_frame;
+    if (cost > worst) worst = cost;
     CHECK(status == PLAYING)
     usleep(26000);
   }
+  art_report("playing",start,draws,worst);
   fprintf(stderr, "scroll frames=%d wall=%d audio=%d scan=%d cache=%d KiB\n",
           draws, clock_ms() - start, elapsed - ts, scan_state, (int)used_kb);
   CHECK(elapsed - ts > 59000 && scan_state == 1)

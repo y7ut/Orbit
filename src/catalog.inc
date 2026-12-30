@@ -76,14 +76,28 @@ static void art_key(Album *a, Track *t){
   for(unsigned char *p=(void*)t->id;*p;p++)
     hash=(hash^*p)*1099511628211ULL;
   hash^=t->bytes^((uint64_t)t->modified<<32);
-  const char *files[]={"cover.jpg","folder.jpg","cover.png","front.jpg"};
-  for(int i=0;i<4;i++){
-    char path[800];
-    struct stat st;
-    strcpy(path,t->id);
-    strcpy(strrchr(path,'/')+1,files[i]);
-    if(!stat(path,&st))
-      hash=(hash^st.st_size^((uint64_t)st.st_mtime<<32))*1099511628211ULL;
+  // Match the sidecars (including a disc's parent) that artwork() can use.
+  char dir[800];
+  strcpy(dir,t->id);
+  *strrchr(dir,'/')=0;
+  const char *leaf=strrchr(dir,'/');
+  leaf=leaf ? leaf+1 : dir;
+  int disc=!strncasecmp(leaf,"CD",2) || !strncasecmp(leaf,"Disc",4);
+  for(int level=0;level<=disc;level++){
+    if(level){
+      char *slash=strrchr(dir,'/');
+      if(!slash || slash-dir<=17) break;
+      *slash=0;
+    }
+    for(int i=0;art_names[i];i++){
+      char path[840];
+      struct stat st;
+      snprintf(path,sizeof path,"%s/%s",dir,art_names[i]);
+      if(!stat(path,&st)){
+        hash=(hash^(1+level*16+i))*1099511628211ULL;
+        hash=(hash^st.st_size^((uint64_t)st.st_mtime<<32))*1099511628211ULL;
+      }
+    }
   }
   snprintf(a->art,sizeof a->art,"art03/%016llx.o3",(unsigned long long)hash);
 }

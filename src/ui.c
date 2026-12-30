@@ -681,9 +681,34 @@ static void sleeve(int slot, int x, int y, int size, float angle, int alpha,
   else
     cover(a, x, y, size, angle, alpha, 17);
 }
+static void prime_sleeve(int slot) {
+  slot = wrap(slot, wall_count());
+  if (shelf == PLAYLISTS) {
+    Mix *m = mixes.items + slot;
+    prime_art(m->art,m->tiles);
+  } else if (shelf == ARTISTS) {
+    Artist *artist = people + slot;
+    prime_art(albums + artist->first,artist->count);
+  } else {
+    int id = wall_album(slot);
+    prime_art(&id,1);
+  }
+}
 static void draw_wall(int slot) {
   int a = wall_album(slot);
   int center = nearest(position);
+  static int direction = 1;
+  static float previous;
+  int count = wall_count();
+  if (count) {
+    float delta = remainderf(position-previous,count);
+    if (fabsf(delta) > .001f) direction = delta > 0 ? 1 : -1;
+    previous = position;
+    // Paint back to front, but request centre first, then both visible sides.
+    prime_sleeve(center);
+    if (count > 1) prime_sleeve(center+direction);
+    if (count > 2) prime_sleeve(center-direction);
+  }
   if (a < 0)
     background(-1);
   else
@@ -754,6 +779,9 @@ static void draw_wall(int slot) {
   sleeve(center, 180 + diff * 205, 172 + 7 * k + fabsf(diff) * 12,
          clamp(218 - fabsf(diff) * 46 - 26 * k, 96, 230),
          diff * .22f - .035f * k, 256, 1);
+  if (count > 3) prime_sleeve(center+2*direction);
+  if (count > 4 && shelf != ARTISTS && shelf != PLAYLISTS)
+    prime_sleeve(center+3*direction);
   if (index_until > now) {
     int opacity = clamp((index_until - now) * 2, 0, 256);
     orbit_meter(position / wall_count(), opacity);

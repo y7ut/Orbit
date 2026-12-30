@@ -16,15 +16,26 @@ typedef struct {
   int age;
   Image image;
 } Art;
-static Art pool[3], pending, fallback;
+// Two displayed masters, one completed slot and one decode in progress.
+// UI and worker never access the same pixels until the locked handoff.
+static Art storage[4], *pool[2] = {storage,storage+1}, fallback;
+static Art *completed = storage+2;
+static Art *incoming = storage+3;
+
 // Keep small previews for recent covers when reversing direction.
 typedef struct {
   char path[48];
   Color pixels[THUMB * THUMB], tile[TILE*TILE];
 } Preview;
 #define PREVIEW_COUNT 16
-static Preview previews[PREVIEW_COUNT], next_preview;
-static unsigned slot;
+static Preview preview_storage[PREVIEW_COUNT], *previews[PREVIEW_COUNT], staging[2];
+static void init_previews(void) {
+  for (int i=0; i<PREVIEW_COUNT; i++) previews[i]=preview_storage+i;
+}
+static Preview *decoding = staging, *available_preview = staging+1;
+static unsigned preview_age[PREVIEW_COUNT], preview_tick;
+static unsigned art_generation;
+#include "collage.inc"
 static int tick, frame_time, moving, transition, last_theme;
 // Bounded palette cache, independent of the number of library entries.
 #define SWATCH_SLOTS 512
@@ -40,7 +51,11 @@ typedef struct {
   Track t;
   char path[48];
 } Job;
-static Job jobs[3];
+// Three visible sleeves plus one adjacent four-way collage.
+#define ART_JOBS 16
+static Job jobs[ART_JOBS];
+static int wanted[ART_JOBS], nwanted;
+static int accept_loading, accept_completed, cache_changed;
 static int njobs, running, ending, done, clear, resize;
 static char loading[48];
 atomic_int limit_mb = 128, used_kb, free_mb, cache_error, cache_busy;
@@ -163,12 +178,12 @@ static int trim(int extra, int cap) {
   return num < 1100;
 }
 static void obtain(Job *j) {
-  Image *a = &pending.image;
+  Image *a = &incoming->image;
   // Keep v4 library keys stable and use a separate high-resolution cache.
   char file[48];
   strcpy(file, j->path);
   memcpy(file,"art41",5);
-  strcpy(pending.path, j->path);
+  strcpy(incoming->path, j->path);
   for (int i = 0; i < num; i++)
     if (!strcmp(file, entries[i].path)) {
       FILE *f = fopen(file, "rb");
@@ -206,7 +221,7 @@ static void obtain(Job *j) {
 }
 static void *work(void *unused) {
   (void)unused;
-  nice(5);
+  nice(12);
   inventory();
   trim(0, limit_mb);
   pthread_mutex_lock(&lock);
@@ -230,32 +245,45 @@ static void *work(void *unused) {
       }
       pthread_mutex_lock(&lock);
       cache_busy = clear || resize;
+      cache_changed = 1;
       continue;
     }
-    if (!njobs || done) {
+    if (!njobs) {
       pthread_cond_wait(&wake, &lock);
       continue;
     }
     Job j = jobs[0];
     memmove(jobs, jobs + 1, --njobs * sizeof(Job));
     strcpy(loading, j.path);
+    accept_loading = 1;
     pthread_mutex_unlock(&lock);
     obtain(&j);
-    strcpy(next_preview.path, j.path);
+    strcpy(decoding->path, j.path);
     Box filter={0};
     for(int y=0;y<MASTER;y++)
-      area_row(&filter,next_preview.pixels,THUMB,MASTER,y,NULL,0,pending.image.pixels+y*MASTER);
+      area_row(&filter,decoding->pixels,THUMB,MASTER,y,NULL,0,incoming->image.pixels+y*MASTER);
     for(int y=0;y<TILE;y++)for(int x=0;x<TILE;x++){
-      Color *p=next_preview.pixels+(2*y)*THUMB+2*x;
-      next_preview.tile[y*TILE+x]=mix_rgb(mix_rgb(p[0],p[1],128),mix_rgb(p[THUMB],p[THUMB+1],128),128);
+      Color *p=decoding->pixels+(2*y)*THUMB+2*x;
+      decoding->tile[y*TILE+x]=mix_rgb(mix_rgb(p[0],p[1],128),mix_rgb(p[THUMB],p[THUMB+1],128),128);
     }
     pthread_mutex_lock(&lock);
-    done = 1;
+    while (done && !ending && !clear && !resize)
+      pthread_cond_wait(&wake,&lock);
+    loading[0] = 0;
+    if (!accept_loading || ending || clear || resize) continue;
+    Art *swap = completed;
+    completed = incoming;
+    incoming = swap;
+    Preview *small = available_preview;
+    available_preview = decoding;
+    decoding = small;
+    done = accept_completed = 1;
   }
   pthread_mutex_unlock(&lock);
   return NULL;
 }
 void art_start(void) {
+  init_previews();
   FILE *f = fopen("capacity", "r");
   int n;
   if (f) {
@@ -286,6 +314,15 @@ void art_stop(void) {
   pthread_join(worker, NULL);
   running = 0;
 }
+static void invalidate_art(void) {
+  art_generation++;
+  for (int i = 0; i < PANELS; i++) panels[i].count = 0;
+  for (int i = 0; i < PREVIEW_COUNT; i++) previews[i]->path[0] = 0;
+  for (int i = 0; i < 2; i++) pool[i]->age = 0;
+  memset(swatches, 0, sizeof swatches);
+  accept_completed = accept_loading = 0;
+  nwanted = njobs = 0;
+}
 void manage_art(int cap) {
   if (!running) {
     cache_error = 1;
@@ -298,20 +335,29 @@ void manage_art(int cap) {
     limit_mb = cap;
     resize = 1;
   }
+  if (cap <= 0) invalidate_art();
   cache_busy = 1;
   njobs = 0;
   pthread_cond_signal(&wake);
   pthread_mutex_unlock(&lock);
 }
 int art_poll(void) {
-  int changed = 0;
   pthread_mutex_lock(&lock);
+  int changed = cache_changed;
+  cache_changed = 0;
+  if (done && !accept_completed) {
+    done = 0;
+    pthread_cond_signal(&wake);
+    changed = 1;
+  }
   if (done) {
-    Art *a = pool;
-    for (int i = 1; i < 3; i++)
-      if (pool[i].age < a->age)
-        a = pool + i;
-    *a = pending;
+    int oldest = 0;
+    for (int i = 1; i < 2; i++)
+      if (pool[i]->age < pool[oldest]->age) oldest = i;
+    // Swap ownership under the worker lock instead of copying a MiB per miss.
+    Art *a = completed;
+    completed = pool[oldest];
+    pool[oldest] = a;
     int id = 0;
     while (id < SWATCH_SLOTS && strcmp(swatches[id].path, a->path))
       id++;
@@ -319,10 +365,17 @@ int art_poll(void) {
       id = swatch_slot++ % SWATCH_SLOTS;
     strcpy(swatches[id].path, a->path);
     swatches[id].bg = a->image.bg;
-    previews[slot++ % PREVIEW_COUNT] = next_preview;
+    int dest = 0;
+    for (int i = 0; i < PREVIEW_COUNT; i++) {
+      if (!strcmp(previews[i]->path,a->path)) { dest=i; break; }
+      if (preview_age[i] < preview_age[dest]) dest=i;
+    }
+    Preview *retired = previews[dest];
+    previews[dest] = available_preview;
+    available_preview = retired;
+    preview_age[dest] = ++preview_tick;
     a->age = ++tick;
     done = 0;
-    loading[0] = 0;
     changed = 1;
     pthread_cond_signal(&wake);
   }
@@ -333,39 +386,59 @@ void art_frame(int ms, int fast) {
   frame_time = ms;
   moving = fast;
   transition = 0;
+  nwanted = 0;
   pthread_mutex_lock(&lock);
+  accept_completed = accept_loading = 0;
   njobs = 0;
   pthread_mutex_unlock(&lock);
 }
-static Image *art(int id) {
-  char *path = lib.albums[id].art;
-  for (int i = 0; i < 3; i++)
-    if (pool[i].age && !strcmp(pool[i].path, path)) {
-      pool[i].age = ++tick;
-      return &pool[i].image;
+static Preview *preview_for(int id) {
+  for (int i = 0; i < PREVIEW_COUNT; i++)
+    if (!strcmp(previews[i]->path,lib.albums[id].art)) {
+      preview_age[i] = ++preview_tick;
+      return previews[i];
     }
+  return NULL;
+}
+static void request_art(int id) {
+  if (!running || cache_busy || nwanted == ART_JOBS) return;
+  const char *path = lib.albums[id].art;
+  for (int i = 0; i < nwanted; i++)
+    if (!strcmp(path,lib.albums[wanted[i]].art)) return;
+  wanted[nwanted++] = id;
   pthread_mutex_lock(&lock);
-  int found = !strcmp(path, loading);
-  for (int i = 0; i < njobs; i++)
-    found |= !strcmp(path, jobs[i].path);
-  if (!found && running && njobs < 3 && !cache_busy) {
+  if (done && !strcmp(path,completed->path)) accept_completed = 1;
+  else if (!strcmp(path,loading)) accept_loading = 1;
+  else {
     Job *j = jobs + njobs++;
     j->t = lib.tracks[lib.albums[id].first];
-    strcpy(j->path, path);
+    strcpy(j->path,path);
     pthread_cond_signal(&wake);
   }
   pthread_mutex_unlock(&lock);
+}
+static Image *art(int id) {
+  for (int i = 0; i < 2; i++)
+    if (pool[i]->age && !strcmp(pool[i]->path,lib.albums[id].art)) {
+      pool[i]->age = ++tick;
+      return &pool[i]->image;
+    }
+  request_art(id);
   return &fallback.image;
+}
+void prime_art(const int *ids, int count) {
+  int n = count > 4 ? 4 : count;
+  if (n > 1 && panel_find(ids,n)) return;
+  for (int i = 0; i < n; i++)
+    if (!preview_for(ids[i])) request_art(ids[i]);
 }
 static Color swatch(int id, Color previous) {
   if(id<0)return 0x151517;
-  Image *im = art(id);
-  if (im != &fallback.image)
-    return im->bg;
   for (int i = 0; i < SWATCH_SLOTS; i++)
     if (!strcmp(lib.albums[id].art, swatches[i].path))
       return swatches[i].bg;
-  return previous;
+  Image *im = art(id);
+  return im == &fallback.image ? previous : im->bg;
 }
 static void fill_theme(Color desired) {
   int dt = frame_time - last_theme;

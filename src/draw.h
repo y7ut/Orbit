@@ -38,3 +38,6 @@ int prepare_highlight(const char *, const int [5], int, int);
 void highlight_row(int row, int y, int edge);
 
 void menu_fade(int offset);
+
+extern unsigned art_hits, art_reads;
+void prime_art(const int *, int);

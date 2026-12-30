@@ -94,6 +94,7 @@ void label(int x, int y, int width, int size, int align, int alpha,
     x += advance[i];
   }
 }
+unsigned art_hits, art_reads;
 #include "art.inc"
 // Input uses 16.16 logical cover coordinates. Preserve subpixel position
 // through rotation and rescale to the selected texture's pixel centers.
@@ -103,25 +104,43 @@ static inline Color sample_cover(const Color *pixels,int dim,int u,int v){
 static void draw_cover(int album, int x, int y, int size, float angle,
                        int alpha, int radius, int wall, const int *tiles,
                        int n) {
-  Image *image = tiles ? &fallback.image : art(album);
-  Color *pic = image->pixels;
-  int side=MASTER;
-  Preview *small[4]={0};
-  if(tiles || size<=THUMB || image==&fallback.image) {
-    for(int k=0;k<(tiles?n:1);k++){
-      int id=tiles?tiles[k]:album;
-      for(int i=0;i<PREVIEW_COUNT;i++)
-        if(!strcmp(previews[i].path,lib.albums[id].art)){
-          small[k]=previews+i;
-          break;
-        }
-      if(tiles && !small[k]) art(id);
+  Panel *panel = tiles ? panel_find(tiles,n) : NULL;
+  Preview *small[4] = {0};
+  Color *pic = fallback.image.pixels;
+  int side = MASTER;
+  if (panel) {
+    art_reads += n;
+    art_hits += n;
+    panel->age = ++panel_age;
+  } else if (tiles) {
+    for (int k = 0; k < n; k++) {
+      small[k] = preview_for(tiles[k]);
+      art_reads++;
+      if (small[k]) art_hits++;
+      else request_art(tiles[k]);
     }
-    if(!tiles && small[0]){
-      side=size<132?TILE:THUMB;
-      pic=side==TILE?small[0]->tile:small[0]->pixels;
+    panel = panel_make(n,small);
+  } else {
+    Preview *preview = size <= THUMB ? preview_for(album) : NULL;
+    if (size <= THUMB) {
+      art_reads++;
+      art_hits += preview != NULL;
+    }
+    if (!preview) {
+      Image *im = art(album);
+      pic = im->pixels;
+      if (im == &fallback.image) preview = preview_for(album);
+    }
+    if (preview) {
+      side = size < 132 ? TILE : THUMB;
+      pic = side == TILE ? preview->tile : preview->pixels;
     }
   }
+  if (panel) {
+    pic = panel->pixels;
+    side = THUMB;
+  }
+  int exact = side == THUMB && size == THUMB && !angle;
   int c = cosf(angle) * 360 * 65536 / size,
       s = sinf(angle) * 360 * 65536 / size;
   int bound = size * 0.73f + 1;
@@ -150,7 +169,7 @@ static void draw_cover(int album, int x, int y, int size, float angle,
           continue;
       }
       Color sample;
-      if (tiles) {
+      if (tiles && !panel) {
         // Two portrait crops, a portrait plus two squares, or four squares.
         int right = a >= 180, bottom = b >= 180;
         int full = n == 2 || (n == 3 && !right);
@@ -171,7 +190,13 @@ static void draw_cover(int album, int x, int y, int size, float angle,
         }
         sample=sample_cover(pixels,dim,su,sv);
         if (abs(a - 180) < 2 || (!full && abs(b - 180) < 2)) sample=paper;
-      } else sample=sample_cover(pic,side,u,v);
+      } else {
+        int px = i-x+TILE, py = j-y+TILE;
+        sample = exact && (unsigned)px < THUMB && (unsigned)py < THUMB
+                   ? pic[py*THUMB+px] : sample_cover(pic,side,u,v);
+        if (panel && (abs(a-180)<2 || ((n==4 || (n==3 && a>=180)) && abs(b-180)<2)))
+          sample=paper;
+      }
       if (wall) {
         int dx = abs(a - 180) - 164, dy = abs(b - 180) - 164;
         dx = dx > 0 ? dx : 0;
@@ -401,9 +426,13 @@ typedef struct {
   Color pic[SQUARE*SQUARE];
 } Square;
 static Square squares[32];
-static unsigned stamp;
+static unsigned stamp, square_generation;
 static Color *tile_pixels(int a) {
  const char *path=lib.albums[a].art;
+ if (square_generation != art_generation) {
+   for (int i=0;i<32;i++) squares[i].used=0;
+   square_generation=art_generation;
+ }
  Square *slot=squares;
  for(int i=0;i<32;i++){
    if(squares[i].used&&!strcmp(path,squares[i].path)){
@@ -414,10 +443,8 @@ static Color *tile_pixels(int a) {
  }
  Color *src=NULL;
  int size=THUMB;
- for(int i=0;i<PREVIEW_COUNT;i++)if(!strcmp(previews[i].path,path)){
-   src=previews[i].pixels;
-   break;
- }
+ Preview *preview=preview_for(a);
+ if(preview)src=preview->pixels;
  if(!src){
   Image *im=art(a);
   if(im==&fallback.image)return NULL;

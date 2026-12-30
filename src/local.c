@@ -83,6 +83,9 @@ static int compare(const void *aa, const void *bb) {
     return a->number < b->number ? -1 : 1;
   return strcmp(a->id, b->id);
 }
+static const char *const art_names[] = {"cover.jpg",  "folder.jpg", "cover.png",
+                         "front.jpg",  "Cover.png",  "Cover.jpg",
+                         "cover.jpeg", "folder.png", NULL};
 int artwork(Track *t, uint32_t *out) {
   char *bytes = NULL;
   int w, h, c;
@@ -99,9 +102,6 @@ int artwork(Track *t, uint32_t *out) {
       rgb = scaled_jpeg((void *)bytes, len, &w, &h);
   }
   free(bytes);
-  const char *names[] = {"cover.jpg",  "folder.jpg", "cover.png",
-                         "front.jpg",  "Cover.png",  "Cover.jpg",
-                         "cover.jpeg", "folder.png", NULL};
   char dir[800];
   strcpy(dir, t->id);
   *strrchr(dir, '/') = 0;
@@ -115,9 +115,9 @@ int artwork(Track *t, uint32_t *out) {
         break;
       *slash = 0;
     }
-    for (int i = 0; !rgb && names[i]; i++) {
+    for (int i = 0; !rgb && art_names[i]; i++) {
       char path[840];
-      snprintf(path, sizeof path, "%s/%s", dir, names[i]);
+      snprintf(path, sizeof path, "%s/%s", dir, art_names[i]);
       if (!stbi_info(path, &w, &h, &c) || w > 4096 || h > 4096)
         continue;
       if ((long long)w * h <= 5000000)
