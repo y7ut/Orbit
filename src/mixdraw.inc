@@ -40,10 +40,11 @@ static void list_draw(void) {
   int n = list_count(), focus = clamp((scroll + 135) / 54, 0, n - 1);
   for (int i = scroll < 0 ? 0 : scroll / 54; i < n; i++) {
     int y = 72 + i * 54 - scroll;
-    if (y < 82)
+    if (!row_visible(y)) {
+      if (y > 180)
+        break;
       continue;
-    if (y > 327)
-      break;
+    }
     int inset = clamp(190 - sqrtf(32400 - (y - 180) * (y - 180)), 30, 140);
     int a = m ? m->rows[i].a : view, t = m ? m->rows[i].t : i;
     Track *r = a < 0 ? NULL : track(a, t);
@@ -132,7 +133,7 @@ static void draw_sheet(void) {
       Mix *m = &mixes.items[i];
       pill(180, y - 21, 238, 2, 0, ink, 30);
       label(72, y, 175, 17, -1, pressed(y, 245, 43) ? 140 : 256, "%s", m->name);
-      label(288, y, 43, 14, 1, 196, "%d", m->count);
+      label(288, y, 43, 14, 1, 196, "%d", m->valid);
     }
     capsule(180, 298, 84, 40, pressed(298, 90, 44), 0);
     label(180, 298, 80, 16, 0, 256, "取消");

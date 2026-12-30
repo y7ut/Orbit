@@ -47,6 +47,16 @@ static int mix_regression(int hardware) {
     order = 3;
     reset_shuffle();
     CHECK(advance(1, 1) && wait_play(190) && mix_pos != 0)
+    int old_count = mixes.items[0].count, old_a = queue, old_t = song;
+    edit_mix(0, mix_pos);
+    CHECK(detached && mixes.items[0].count == old_count - 1)
+    int progress = elapsed;
+    usleep(240000);
+    CHECK(status == PLAYING && elapsed > progress && queue == old_a && song == old_t)
+    CHECK(advance(1, 1) && wait_play(200) && !detached)
+    MixRow picked = mixes.items[0].rows[mix_pos];
+    CHECK(queue == picked.a && song == picked.t)
+    fprintf(stderr, "Detached PCM continuity and random successor PASS\n");
     order = 0;
     start_mix(0, mixes.items[0].count - 1);
     CHECK(wait_play(200))
@@ -127,6 +137,14 @@ static int mix_regression(int hardware) {
   save_frame("mix");
   swipe(180, 170, 180, 170);
   CHECK(page == LIST && mix_view == 0)
+  CHECK(scroll == -27 && row_at(350) == -1)
+  swipe(180, 350, 180, 350);
+  swipe(180, 350, 125, 350);
+  touch(180, 350, 1);
+  now += 600;
+  row_hold();
+  touch(180, 350, 0);
+  CHECK(page == LIST && action == -1 && !sheet && queue == -1)
   touch(180, 153, 1);
   now += 600;
   row_hold();
@@ -162,6 +180,15 @@ static int mix_regression(int hardware) {
   mix_pos = 7;
   queue = mixes.items[0].rows[7].a;
   song = mixes.items[0].rows[7].t;
+  page = INFO;
+  save_frame("source");
+  swipe(272, 254, 272, 254);
+  CHECK(page == LIST && mix_view == 0 && row_at(180) == 7)
+  save_frame("source-list");
+  page = INFO;
+  detached = 1;
+  save_frame("detached");
+  detached = 0;
   order = 3;
   reset_shuffle();
   mix_pos = next(1, 1);
@@ -170,9 +197,12 @@ static int mix_regression(int hardware) {
   queue = mixes.items[0].rows[picked].a;
   song = mixes.items[0].rows[picked].t;
   memcpy(saved, bag, left * sizeof *saved);
+  FILE *missing = fopen("Playlists/上班通勤.m3u8", "a");
+  CHECK(missing && fputs("../missing-orbit-test.flac\n", missing) >= 0 && !fclose(missing))
   page = INFO;
   swipe(88, 254, 88, 254);
-  CHECK(sheet == 1)
+  CHECK(sheet == 1 && mixes.items[2].count == 9 && mixes.items[2].valid == 8)
+  save_frame("valid-count");
   swipe(180, 294, 180, 294);
   CHECK(!sheet)
   reload_mixes();

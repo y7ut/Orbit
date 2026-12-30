@@ -142,10 +142,20 @@ static void edit_mix(int id, int remove_row) {
     snprintf(msg, sizeof msg, "已添加至「%s」", m->name);
   notify(msg);
 }
+static int row_visible(int center) { return center >= 82 && center <= 327; }
+static void source_number(char *out, size_t size) {
+  if (mix_queue >= 0 && detached) {
+    *out = 0;
+    return;
+  }
+  int row = mix_queue >= 0 ? mix_pos : song;
+  int total = mix_queue >= 0 ? mixes.items[mix_queue].count : length(queue);
+  snprintf(out, size, "%02d / %02d   ·   ", row + 1, total);
+}
 static int row_at(int y) {
   int i = (y - 45 + scroll) / 54;
   return y >= 70 && y - 45 + scroll >= 0 && i < list_count() &&
-                 72 + i * 54 - scroll >= 82
+                 row_visible(72 + i * 54 - scroll)
              ? i
              : -1;
 }

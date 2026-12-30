@@ -824,8 +824,9 @@ static void render(void) {
       }
     } else {
       background(queue);
-      label(180, 53, 200, 14, 0, 207, "%02d / %02d   ·   %d:%02d", song + 1,
-            length(queue), sec / 60, sec % 60);
+      char number[48];
+      source_number(number, sizeof number);
+      label(180, 53, 220, 14, 0, 207, "%s%d:%02d", number, sec / 60, sec % 60);
       label(180, 98, 278, 26, 0, 256, "%s", t->title);
       label(180, 130, 306, 18, 0, 239, "%s", t->artist);
       label(180, 157, 317, 15, 0, 191, "%s%s%s  ›", t->album,

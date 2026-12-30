@@ -16,7 +16,24 @@ static void queue_tests(void) {
   fixture("/A\n/B\n/C\n/A\n/missing\n/B\n");
   assert(mixes.items[0].valid == 5);
   mix_queue = 0;
+  mix_view = 0;
+  scroll = -27;
+  assert(row_at(350) == -1 && row_at(315) == 4);
+  for (scroll = -108; scroll <= 162; scroll++)
+    for (int y = 0; y < 360; y++) {
+      int expected = -1;
+      for (int i = 0; i < 6; i++) {
+        int center = 72 + i * 54 - scroll;
+        if (center >= 82 && center <= 327 && y >= 70 &&
+            y >= center - 27 && y < center + 27)
+          expected = i;
+      }
+      assert(row_at(y) == expected);
+    }
+  char number[48];
   mix_pos = 3;
+  source_number(number, sizeof number);
+  assert(!strcmp(number, "04 / 06   ·   "));
   order = 3;
   begin(0,0,1);
   assert(advance(1,1) && mix_pos != 3);
@@ -39,6 +56,8 @@ static void queue_tests(void) {
   assert(!detached && mix_pos == 1);
   fixture("/B\n/A\n/B\n");
   assert(detached && queue == 0 && song == 0);
+  source_number(number, sizeof number);
+  assert(!*number);
   reload_mixes();
   assert(detached);
   int seen = 0;
@@ -66,6 +85,9 @@ static void queue_tests(void) {
   begin(0,0,1);
   edit_mix(0,0);
   assert(detached && !queue && advance(1,1) && queue == 1 && mix_pos == 1);
+  mix_queue = -1;
+  source_number(number, sizeof number);
+  assert(!strcmp(number, "01 / 01   ·   "));
   mixes_free(&mixes);
   puts("PASS picker, wall, shuffle history, duplicate relocation, ambiguous deletion, detached advance and stop");
 }
