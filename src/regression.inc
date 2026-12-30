@@ -2,7 +2,7 @@
 static void save_frame(const char *name) {
   render();
   char path[100];
-  snprintf(path, sizeof path, "orbit064-%s.raw", name);
+  snprintf(path, sizeof path, "orbit065-%s.raw", name);
   FILE *f = fopen(path, "wb");
   if (f) {
     fwrite(screen, sizeof screen, 1, f);
@@ -196,7 +196,20 @@ static int regression(int hardware) {
   panel_touch(179, 316, 1);
   panel_touch(179, 316, 0);
   CHECK(page == WALL)
-  fprintf(stderr, "Panel 180 and touch PASS\n");
+  for (turns = 1; turns <= 3; turns += 2) {
+    int x = turns == 1 ? 322 : 37;
+    int y = turns == 1 ? 180 : 179;
+    panel_frame((unsigned char *)panel, sizeof panel[0]);
+    CHECK(panel[y][x] == screen[37*360+180])
+    panel_touch(x,y,1);
+    panel_touch(x,y,0);
+    CHECK(page == MENU)
+    panel_touch(x,y,1);
+    panel_touch(x,y,0);
+    CHECK(page == WALL)
+  }
+  turns = 0;
+  fprintf(stderr, "Panel 90/270 and touch PASS\n");
   int best = 0;
   for (int i = 1; i < person_count; i++)
     if (people[i].count > people[best].count)
@@ -575,6 +588,31 @@ static int regression(int hardware) {
   fprintf(stderr, "UI PASS lyrics=%d\n", count);
   if (!hardware)
     return 0;
+  if (people[best].count > 1) {
+    order = 0;
+    page = WALL;
+    browse(DISCOGRAPHY, albums[people[best].first]);
+    play_album(wall_album(0));
+    CHECK(artist_queue && wait_play(150))
+    song = length(queue)-1;
+    CHECK(finish_track() == OPENING && queue == wall_album(1) && !song)
+    CHECK(wait_play(150))
+    page = WALL;
+    list(wall_album(-1));
+    play_album(view);
+    CHECK(artist_queue && wait_play(150))
+    song = length(queue)-1;
+    play((Item){source,current()}, (current()->seconds-2)*1000, 0);
+    for (int i=0; i<350 && status!=ENDED && status<ERROR_AUDIO; i++)
+      usleep(20000);
+    CHECK(status == ENDED && finish_track() == STOPPED)
+    CHECK(status == STOPPED && queue == wall_album(-1) && elapsed == current()->seconds*1000)
+    toggle();
+    CHECK(wait_play(150) && song == length(queue)-1 && elapsed < 3000)
+    stop_audio();
+    browse(ALL_ALBUMS, 0);
+    fprintf(stderr, "Artist next album, natural end, stop and replay PASS\n");
+  }
   page = WALL;
   controls = 0;
   queue = -1;

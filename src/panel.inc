@@ -19,10 +19,11 @@ static int system_turns(void) {
 }
 static int panel_index(int x, int y) {
   int end = SIZE - 1;
+  // SCREEN_ROT counts counterclockwise quarter turns.
   switch (turns) {
-  case 1: return x * SIZE + end - y;
+  case 3: return x * SIZE + end - y;
   case 2: return y * SIZE + x;
-  case 3: return (end - x) * SIZE + y;
+  case 1: return (end - x) * SIZE + y;
   default: return (end - y) * SIZE + end - x;
   }
 }

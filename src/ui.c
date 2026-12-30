@@ -47,6 +47,7 @@ static Track *track(int a, int i) {
 static Track *current(void) { return track(queue, song); }
 static int length(int a) { return lib.albums[a].count; }
 #include "artists.inc"
+static int artist_queue;
 static int *history, cursor, used, *bag, remaining, shuffle_capacity;
 static int reserve_shuffle(int n) {
   if(n <= shuffle_capacity) return 1;
@@ -244,6 +245,8 @@ static float angle(int x, int y) { return atan2f(y - 180, x - 180); }
 #include "motion.inc"
 static void play_album(int a) {
   int page_from_wall = page == WALL;
+  if (page_from_wall || (page == LIST && back == WALL))
+    artist_queue = shelf == DISCOGRAPHY;
   int st = status;
   if (queue != a || st == STOPPED || st == ENDED || st >= ERROR_AUDIO)
     begin(a, 0, 1);
@@ -392,8 +395,11 @@ static void classic_touch(int x, int y, int down) {
     else if (!d.moved && y >= 70 && y - 45 + scroll >= 0 &&
              72 + 54 * ((y - 45 + scroll) / 54) - scroll >= 82) {
       int i = (y - 45 + scroll) / 54;
-      if (i < length(view))
+      if (i < length(view)) {
+        if (back == WALL)
+          artist_queue = shelf == DISCOGRAPHY;
         select_track(view, i);
+      }
     }
   } else if (page == WALL && !d.moved) {
     if (y < 62 && abs(x - 180) < 78)
@@ -719,7 +725,7 @@ static void render(void) {
     if (queue >= 0) {
       cover(queue, 110, 86, 36, 0, 256, 7);
       label(140, 76, 130, 15, -1, 256,
-            status == PAUSED ? "已暂停" : "正在播放");
+            status == STOPPED ? "已播完" : status == PAUSED ? "已暂停" : "正在播放");
       label(140, 96, 130, 14, -1, 202, "%s", current()->title);
     } else
       label(180, 86, 210, 16, 0, 150, "暂无播放记录");
@@ -954,6 +960,13 @@ static void rotate_disc(int state, int was_off, int dt) {
   if (state == PLAYING && !off && !was_off)
     rotation = fmodf(rotation + dt * 2 * M_PI / 32000, 2 * M_PI);
 }
+static int finish_track(void) {
+  if (advance(1, 1))
+    return OPENING;
+  stop_audio();
+  elapsed = current()->seconds * 1000;
+  return STOPPED;
+}
 #include "regression.inc"
 int run(int test) {
   signal(SIGTERM, finish);
@@ -1028,8 +1041,7 @@ int run(int test) {
           remember_album();
         if (st == ENDED && queue >= 0) {
           if (d.edge || d.seek) d = (Touch){0};
-          advance(1, 1);
-          prev = OPENING;
+          prev = finish_track();
           inactive = 0;
         }
       }

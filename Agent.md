@@ -40,7 +40,7 @@
 | 本机工具 | POSIX shell、Docker、curl、shasum、zip、unzip、file、Clang 与 sanitizers、sqlite3。歌词测试另需 pkg-config、FreeType、libpng 和可用测试字体，生成 GIF 需 FFmpeg |
 | 文档与原型 | Python 3.9+、Node.js、可被 Node 解析的 playwright 包和 Chrome。ADB 仅用于设备任务 |
 
-先设置 `SDK` 与 `HOST_LIBS`。脚本中的临时路径只适用于原环境。以下从项目根目录运行，以 0.6.4 为例。
+先设置 `SDK` 与 `HOST_LIBS`。脚本中的临时路径只适用于原环境。以下从项目根目录运行，以 0.6.5 为例。
 
 ```sh
 (
@@ -55,7 +55,7 @@
 )
 ```
 
-- [build.sh](src/build.sh) 开启 `-Wall -Wextra -Werror`。保留警告检查。目标产物为 `build/Orbit064/orbit`，不能在 Mac 上直接运行。
+- [build.sh](src/build.sh) 开启 `-Wall -Wextra -Werror`。保留警告检查。目标产物为 `build/Orbit065/orbit`，不能在 Mac 上直接运行。
 - [tests/all.sh](src/tests/all.sh) 覆盖 host、swap、release、roam、selection、wall、wifi、volume、playback、lyrics。老版本按各自脚本执行。部分用例用 sed 抽取 C 函数，重命名或调整边界时同步更新测试。预览命令 `sh tests/lyrics.sh --preview` 会重写预览资源。
 - 从根目录运行 `python3 docs/check-links.py` 检查文档相对路径。当前网页专项检查可用 `node docs/check-prototypes.cjs sync roam`。全量脚本验证当前版本的完整入口和全部交互用例。
 

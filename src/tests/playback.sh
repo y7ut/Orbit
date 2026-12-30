@@ -41,7 +41,7 @@ static void touch(int x,int y,int down){tx=x;ty=y;}
 int main(void){
  Album a[]={{0,2},{2,1},{3,2}};
  Track tracks[5]={0};
- char credits[3][128]={{0}};
+ char credits[3][128]={"Artist A","Artist B","Artist A"};
  lib=(Library){3,5,a,tracks,credits};
  for(int i=0;i<5;i++){
    snprintf(tracks[i].id,768,"/music/%d/%d.flac",i/2,i);
@@ -50,6 +50,18 @@ int main(void){
  strcpy(tracks[3].id,"/music/2/3.flac");
  assert(reserve_artists(3)&&reserve_grid(3)&&reserve_shuffle(5));
  group_artists();shuffle_grid(21);page=COVER;
+ browse(DISCOGRAPHY,0);artist_queue=1;
+ begin(0,1,1);assert(advance(1,1)&&queue==2&&!song&&wall==1);
+ assert(advance(-1,0)&&queue==0&&song==1&&wall==0);
+ browse(DISCOGRAPHY,1);
+ assert(advance(1,1)&&queue==2&&!song&&person==owner[1]);
+ assert(advance(1,1)&&song==1);
+ assert(!advance(1,1)&&queue==2&&song==1);
+ assert(advance(1,0)&&queue==0&&!song);
+ begin(1,0,1);assert(!advance(1,1)&&queue==1&&!song);
+ order=1;assert(advance(1,1)&&queue==1&&!song);
+ order=0;artist_queue=0;browse(ALL_ALBUMS,0);
+ puts("PASS artist nonadjacent albums, reverse, browsing, single and multi-album stop");
  begin(0,0,1);advance(1,1);assert(!queue&&song==1);
  advance(1,1);assert(queue==1&&!song&&wall==1);
  advance(1,1);assert(queue==2&&!song);
@@ -81,7 +93,7 @@ int main(void){
    for(int y=0;y<SIZE;y++)for(int x=0;x<SIZE;x++){
      panel_touch(x,y,1);
      int u=359-x,v=359-y;
-     for(int k=0;k<turns;k++){int t=u;u=v;v=359-t;}
+     for(int k=0;k<turns;k++){int t=u;u=359-v;v=t;}
      assert(tx==u&&ty==v&&out[y][x]==screen[v*SIZE+u]);
    }
  }

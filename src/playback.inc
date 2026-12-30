@@ -75,14 +75,30 @@ static void restore_album(void) {
     }
   }
 }
-// The catalog defines sequential order, independently of the browsing shelf.
-static void advance(int dir, int automatic) {
+// Resolve the playing album against the current index, even after a rescan.
+// Return zero only when natural playback reaches the artist's last track.
+static int advance(int dir, int automatic) {
   if (!order && (dir > 0 ? song == length(queue) - 1 : song == 0)) {
     int a = wrap(queue + dir, lib.count);
+    if (artist_queue) {
+      int id = owner[queue];
+      int first = people[id].first, count = people[id].count;
+      int slot = 0;
+      while (slot < count && albums[first + slot] != queue)
+        slot++;
+      if (slot == count || (automatic && dir > 0 && slot + 1 == count))
+        return 0;
+      a = albums[first + wrap(slot + dir, count)];
+      if (page >= COVER && !d.down && shelf == DISCOGRAPHY && person == id) {
+        browse(DISCOGRAPHY, a);
+        speed = 0;
+      }
+    }
     if (page >= COVER && !d.down && shelf == ALL_ALBUMS)
       focus_album(a);
     begin(a, dir > 0 ? 0 : length(a) - 1, 1);
   } else {
     begin(queue, next(dir, automatic), 0);
   }
+  return 1;
 }

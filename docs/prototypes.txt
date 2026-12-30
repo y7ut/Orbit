@@ -1,4 +1,4 @@
-prototype/prototype.html PASS Orbit · Beta 0.6.4 · SNOWSKY DISC
+prototype/prototype.html PASS Orbit · Beta 0.6.5 · SNOWSKY DISC
 volume PASS preview toggle, auto-hide, stock startup, shared keys and settings, exit, reload, max and mute
 playback PASS artist stop (one and multiple albums), replay, artist preview, automatic wrap, double tap, artist boundary, order, reload, system volume, roam preferences and focus, repeat and shuffle
 seek PASS paused direct seek, held reverse, quarter turns, jitter and no-op release

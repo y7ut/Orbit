@@ -1,10 +1,10 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")/build"
-dest=../../releases/Orbit-beta0.6.4.zip
+dest=../../releases/Orbit-beta0.6.5.zip
 test ! -e "$dest" || { echo "Release already exists" >&2; exit 1; }
 sh ../tests/icon.sh
 mkdir -p ../../releases
-COPYFILE_DISABLE=1 zip -X "$dest" Orbit064/orbit Orbit064/app.json Orbit064/icon.png Orbit064/libdisc_hw.so.1 Orbit064/wifi.sh Orbit064/FTL.TXT Orbit064/NOTICE.txt
+COPYFILE_DISABLE=1 zip -X "$dest" Orbit065/orbit Orbit065/app.json Orbit065/icon.png Orbit065/libdisc_hw.so.1 Orbit065/wifi.sh Orbit065/FTL.TXT Orbit065/NOTICE.txt
 unzip -t "$dest"
-shasum -a 256 "$dest" Orbit064/orbit
+shasum -a 256 "$dest" Orbit065/orbit
