@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="data:,">
-<title>Orbit · Beta 0.7.2 · SNOWSKY DISC</title>
+<title>Orbit · Beta 0.7.3 · SNOWSKY DISC</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;color:#212221;background:radial-gradient(ellipse at 50% 40%,#fffefa,#efefeb 73%);font:14px -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;text-align:center;user-select:none;-webkit-user-select:none}
@@ -256,11 +256,11 @@ header div{flex-wrap:wrap;justify-content:center}
 #notice{position:absolute;z-index:21;top:156px;left:50%;translate:-50%;background:#161619eb;color:white;border-radius:28px;padding:13px 20px;font-size:16px;pointer-events:none}
 #mixName{position:absolute;z-index:2;top:41px;left:80px;width:200px;font-size:18px}
 .row.unavailable:not(.open){opacity:.54}
-#mixName+#detail{padding-top:72px;mask:linear-gradient(transparent 19%,black 24% 82%,transparent 91%)}
+#mixName+#detail{touch-action:none;padding:72px 0 126px;mask:linear-gradient(transparent 19%,black 24% 82%,transparent 91%)}
 #emptyNote{position:absolute;inset:125px 32px auto;line-height:2;font-size:16px}
 #emptyNote b{display:block;font-size:21px}
 </style>
-<header><b><i></i>Orbit</b><small>BETA 0.7.2　 /　 SNOWSKY DISC</small><div><select id="rotation" aria-label="模拟系统屏幕方向"><option value="0">方向 0°</option><option value="90">90°</option><option value="180">180°</option><option value="270">270°</option></select><select id="network" aria-label="模拟歌词网络"><option value="off">模拟离线</option><option value="on">模拟在线</option><option value="none">无匹配结果</option></select><button id="volumeToggle" aria-controls="volumeHUD" aria-expanded="false">显示音量</button><button id="lock">熄屏</button><button id="scale">360 px</button><select id="size" aria-label="模拟本地专辑数量"></select></div></header>
+<header><b><i></i>Orbit</b><small>BETA 0.7.3　 /　 SNOWSKY DISC</small><div><select id="rotation" aria-label="模拟系统屏幕方向"><option value="0">方向 0°</option><option value="90">90°</option><option value="180">180°</option><option value="270">270°</option></select><select id="network" aria-label="模拟歌词网络"><option value="off">模拟离线</option><option value="on">模拟在线</option><option value="none">无匹配结果</option></select><button id="volumeToggle" aria-controls="volumeHUD" aria-expanded="false">显示音量</button><button id="lock">熄屏</button><button id="scale">360 px</button><select id="scenario" aria-label="模拟歌单文件"><option value="many">多个歌单</option><option value="single">一个歌单</option><option value="none">没有歌单</option><option value="long">长歌单</option><option value="readonly">写入失败</option></select><button id="reopen">模拟重开</button><select id="size" aria-label="模拟本地专辑数量"></select></div></header>
 <main>
 <nav></nav>
 <div id="case"><div id="rim"><section id="screen"><div id="view"></div><div id="volumeHUD" hidden>
@@ -274,7 +274,7 @@ header div{flex-wrap:wrap;justify-content:center}
 <div id="meters"><button hidden id="drift">暂停漂移</button><button hidden id="shuffleWall">重新洗牌</button><button hidden id="spot">聚光开</button><small>外圈进度 · 真机用 A</small><button data-style="orbit" aria-pressed="true">A　轨道</button><button data-style="marks">B　刻度</button><button data-style="badge">C　圆标</button></div>
 <div id="hint"></div>
 </main>
-<footer><span>ORBIT　/　BETA 0.7.2</span><span>离线模拟 · 无音频 · 不发送请求</span><a href="README.md">使用与验收记录 ↗</a></footer>
+<footer><span>ORBIT　/　BETA 0.7.3</span><span>离线模拟 · 无音频 · 不发送请求</span><a href="README.md">使用与验收记录 ↗</a></footer>
 <script>
 const $=id=>document.getElementById(id), screenEl=$('screen'), view=$('view'),nav=document.querySelector('nav')
 new ResizeObserver(()=>screenEl.style.transform='scale('+($('rim').clientWidth/384)+')').observe($('rim'))
@@ -528,8 +528,15 @@ function seedMixes(){
  mixes=demo.map(([name,pairs],index)=>{
   const rows=pairs.filter(([i])=>library[i]).map(([i,t])=>({a:library[i],t}))
   if(index===2&&library.length>7)rows.splice(1,0,{a:library[7],t:1,missing:true})
-  const m={name,index,rows};refreshMix(m);return m
+  if(index===0&&$('scenario').value==='long'&&rows.length)
+   rows.push(...Array.from({length:112},(_,i)=>({...rows[i%rows.length]})))
+  const m={name,file:name+'.m3u8',index,rows};refreshMix(m);return m
  })
+}
+function configureMixes(){
+ seedMixes()
+ if($('scenario').value==='single')mixes=mixes.slice(0,1)
+ if($('scenario').value==='none')mixes=[]
 }
 function openMixes(){
  roaming=false;shelf='mixes';feed=mixes;count=feed.length
@@ -553,15 +560,19 @@ function sheet(title,subtitle,body){
 }
 function chooseMix(a,t){
  const whole=t==null
- sheet('添加到播放列表',whole?a.name.split(' · ')[0]+' · '+tracks.length+' 首':song(a,t).title,
-  '<div id="choices">'+mixes.map(m=>'<button><i style="background:'+themes[m.id]+'"></i>'+m.name+'<span>'+available(m).length+'</span></button>').join('')+'</div>')
- ;[...$('choices').children].forEach((b,i)=>b.onclick=()=>{
+ if(!mixes.length)return notice('请在电脑上创建播放列表')
+ function add(i){
+  if($('scenario').value==='readonly'){closeSheet();return notice('写入失败，请检查列表')}
   const m=mixes[i]
   m.rows.push(...(whole?tracks.map((_,t)=>({a,t})):[{a,t}]))
   refreshMix(m);closeSheet()
   if(mode===2&&page===3)renderPlayer(false)
   notice((whole?'已添加 '+tracks.length+' 首至':'已添加至')+'「'+m.name+'」')
- })
+ }
+ if(mixes.length===1)return add(0)
+ sheet('添加到播放列表',whole?a.name.split(' · ')[0]+' · '+tracks.length+' 首':song(a,t).title,
+  '<div id="choices">'+mixes.map(m=>'<button><i style="background:'+themes[m.id]+'"></i>'+m.name+'<span>'+available(m).length+'</span></button>').join('')+'</div>')
+ ;[...$('choices').children].forEach((b,i)=>b.onclick=()=>add(i))
 }
 function removeEntry(i){
  const m=listMix,r=m.rows[i],offset=$('detail').scrollTop
@@ -582,7 +593,7 @@ function removeEntry(i){
 function playMix(m,r=available(m)[0]){
  if(!r)return notice(m.rows.length?'没有可播放的歌曲':'播放列表为空')
  if(r.missing)return notice('未在曲库中找到这首歌')
- queueMix=m;entry=r;artistQueue=null;active=r.a;track=r.t
+ queueMix=m;entry=r;artistQueue=null;active=r.a;track=r.t;remember(true)
  elapsed=0;historyTracks=[];future=[];started=playing=true;mode=0;show(3)
 }
 function skipMix(delta,auto){
@@ -783,13 +794,44 @@ const orderIcons=[
 let order=0,historyTracks=[],future=[],controlsOpen=false,holdTimer
 let listAlbum,listOrigin=0,artistQueue=null
 const isCurrentAlbum=a=>active?.index===a.index
-// Only the last played album and order survive reload, never the queue or clock.
+// Source identity and wall focus are independent. Never serialize a track or clock.
+let sourceKey=null
+function saveBrowse(){
+ if(location.hash&&location.hash!=='#browse')return
+ let a=item()
+ if(roaming&&shelf==='albums'&&$('field')&&field.tiles.length)
+  a=field.tiles.reduce((x,y)=>Math.hypot(x.x,x.y)<Math.hypot(y.x,y.y)?x:y).a
+ const focus=shelf==='mixes'?a?.file:shelf==='artists'?a?.name:a&&albumKey(a)
+ try{localStorage.setItem('orbit073.browse',JSON.stringify({shelf,focus,artist:person?.name,roaming,scenario:$('scenario').value}))}catch{}
+}
+function restoreBrowse(){
+ let state
+ try{state=JSON.parse(localStorage.getItem('orbit073.browse'))}catch{}
+ if(!state)return false
+ const kind=state.shelf
+ if(!['albums','artists','detail','mixes'].includes(kind))return false
+ person=groups.find(g=>g.name===state.artist)
+ shelf=kind==='detail'&&!person?'artists':kind
+ feed=shelf==='mixes'?mixes:shelf==='artists'?groups:shelf==='detail'?person.records:library
+ count=feed.length
+ roaming=shelf==='albums'&&state.roaming===true
+ pos=goal=Math.max(0,feed.findIndex(a=>(shelf==='mixes'?a.file:shelf==='artists'?a.name:albumKey(a))===state.focus))
+ if(shelf==='albums'&&count)focusAlbum(item())
+ if(sourceKey?.kind==='mixes'&&!mixes.some(m=>m.file===sourceKey.key)){
+  sourceKey=null;remember()
+ }
+ return true
+}
+window.addEventListener('pagehide',saveBrowse)
 let remembered=''
 const albumKey=a=>a.index+'/'+a.name
 function remember(played=false){
  if(location.hash==='#artist-order')return
- if(played)remembered=albumKey(active)
- try{localStorage.setItem('orbit063.playback',JSON.stringify({order,album:remembered}))}catch{}
+ if(played){
+  sourceKey=queueMix?{kind:'mixes',key:queueMix.file}:artistQueue?{kind:'artists',key:active.artist}:{kind:'albums',key:albumKey(active)}
+  if(!queueMix)remembered=albumKey(active)
+ }
+ try{localStorage.setItem('orbit063.playback',JSON.stringify({order,album:remembered,sourceKey}))}catch{}
 }
 function focusAlbum(a){
  pos=goal=a.index
@@ -800,13 +842,13 @@ function focusAlbum(a){
 try{
  const state=JSON.parse(localStorage.getItem('orbit063.playback'))
  if(orders[state?.order]&&Number.isInteger(state.order)){
-  order=state.order;remembered=state.album
+  order=state.order;remembered=state.album;sourceKey=state.sourceKey||null
   const a=library.find(a=>albumKey(a)===remembered)
   if(a)focusAlbum(a)
  }
 }catch{}
 function playCover(){
- if(shelf==='mixes')return playMix(item())
+ if(shelf==='mixes')return count?playMix(item()):notice('请在电脑上创建播放列表')
  const leavingMix=!!queueMix
  queueMix=null
  if(shelf==='artists')return
@@ -938,7 +980,26 @@ function paintList(){
   row.firstChild.innerHTML=i===selected?svg('wave'):String(i+1).padStart(2,'0')
  })
 }
+let mixFrame=0
+function stopMixScroll(){
+ cancelAnimationFrame(mixFrame);mixFrame=0
+}
+function glideMix(list,v){
+ stopMixScroll()
+ const start=performance.now(),from=list.scrollTop,max=list.scrollHeight-list.clientHeight
+ const dest=Math.min(max,Math.max(0,Math.round((from+Math.max(-3,Math.min(3,v))*175)/54)*54))
+ const distance=dest-from
+ if(!distance)return
+ const ms=Math.min(540,135+Math.abs(distance)*.85)
+ function step(now){
+  const t=Math.min(1,Math.max(0,(now-start)/ms))
+  list.scrollTop=from+distance*(1-(1-t)**3)
+  mixFrame=t<1?requestAnimationFrame(step):0
+ }
+ mixFrame=requestAnimationFrame(step)
+}
 function renderList(offset){
+ stopMixScroll()
  const a=listAlbum,m=listMix
  const rows=m?m.rows:tracks.map((_,t)=>({a,t}))
  const header=m?'<button id="mixName">‹　'+m.name+'</button>':'<button id="playAlbum"></button><button id="addAlbum" aria-label="添加专辑">'+plus+'</button>'
@@ -1082,6 +1143,7 @@ let syncPercent=0
 function wallSync(){
  if(page!==0||$('field'))return
  if($('blank')){
+  if(shelf==='mixes')return
   $('blank').innerHTML=updating?syncMarkup():'暂无本地音乐<small>请先在系统中更新曲库</small>'
   return
  }
@@ -1143,7 +1205,7 @@ function prefs(){
  const offset=$('settingsList')?.scrollTop||0
  const online=$('network').value!=='off'
  view.innerHTML='<section id="prefs">'+(page===7?`
- <button id="close">‹　设置　·　0.7.2</button>
+ <button id="close">‹　设置　·　0.7.3</button>
  <section id="settingsList"><button id="wifi">Wi-Fi　${online?'已连接 · 断开':'连接已存网络'}</button>
  <div>${volMuted?'系统已静音':!volMax?'系统音量不可用':`<button id="less">−</button>音量 ${vol}/${volMax}<button id="more">+</button>`}</div>
  <button id="cache">封面缓存</button>
@@ -1182,6 +1244,7 @@ function prefs(){
 $('network').addEventListener('change',()=>{if(page===7)prefs()})
 function back(){if($('sheet'))return closeSheet();if(foldRow())return;if(page>=7)return show(page===7?returnPage:page-1);show(page===1?listOrigin:page===6?5:page===5?3:0)}
 function show(p,visible=false){
+ stopMixScroll()
  const menuOffset=$('sources')?.scrollTop||0
  closeSheet();$('notice')?.remove()
  cancelAnimationFrame(demoFrame)
@@ -1201,21 +1264,21 @@ function show(p,visible=false){
   listAlbum=listOrigin===3||!count?active:anchor()
  }
  page=p
- if(p===3&&!active)active=anchor()?.records?library[0]:anchor()
+ if(p===3&&!active)active=anchor()?.records?library[0]:anchor()||library[0]
  nav.replaceChildren()
  for(const [id,label,m] of [[0,'专辑列表'],[0,'播放列表'],[0,'漫游'],[1,'曲目列表'],[3,'封面',0],[3,'歌词',1],[3,'信息',2]]){
   const b=document.createElement('button')
   const roamTab=label==='漫游'
   b.textContent=label;b.className=(id===p&&(id!==0||(label==='播放列表'?shelf==='mixes':shelf!=='mixes'&&roamTab===!!inField))&&(p!==3||mode===m)||p>=5&&m===1)?'on':''
-  b.disabled=!library.length&&(id===3||id===1&&shelf!=='mixes')&&!active
+  b.disabled=(id===1&&shelf==='mixes'&&!count&&p!==3)||!library.length&&(id===3||id===1&&shelf!=='mixes')&&!active
   b.onclick=()=>{if(label==='播放列表')return openMixes();if(id===0)return switchWall(roamTab);if(m!=null)mode=m;show(id)}
   nav.append(b)
  }
  if(p>=7){$('hint').textContent='键盘 + / − 调音量 · 点顶部或右滑返回';return prefs()}
  bg(p===3||p>=5?current().id:p===1?(listMix||listAlbum).id:count?item().id:null)
  $('hint').innerHTML={
-  0:shelf==='mixes'?'横滑切换播放列表 · 轻点看曲目 · 长按封面播放<br><span>背景取自首曲专辑 · 周末留声为空列表</span>':shelf==='artists'?'轻点艺术家查看专辑 · 顶部菜单返回我的音乐':count?'横滑翻专辑 · 沿外圈转动看进度 · 轻点封面看曲目 · 长按松手播放<br><span>顶部下拉进设置 · 滑行中轻点刹停</span>':'暂无本地音乐，请调整模拟专辑数量',
-  1:listMix?'左滑或长按单曲，点 − 移除 · 右滑收起或返回<br><span>同一首歌可出现多次，每次仅移除选中的一条</span>':'上下滚动 · 点歌播放 · 右滑返回'+(listOrigin===3?'播放页':inField?'漫游':'专辑墙')+'<br><span>左滑或长按单曲，点 ＋ 添加 · 顶部 ＋ 添加整张专辑</span>',
+  0:shelf==='mixes'?(count?'横滑切换播放列表 · 轻点看曲目 · 长按封面播放<br><span>模拟重开保留浏览位置，不自动播放</span>':'在电脑上创建 .m3u8 歌单'):shelf==='artists'?'轻点艺术家查看专辑 · 顶部菜单返回我的音乐':count?'横滑翻专辑 · 沿外圈转动看进度 · 轻点封面看曲目 · 长按松手播放<br><span>顶部下拉进设置 · 滑行中轻点刹停</span>':'暂无本地音乐，请调整模拟专辑数量',
+  1:listMix?'上下滑动 · 轻触刹停 · 左滑或长按后点 − 移除 · 右滑收起或返回<br><span>同一首歌可出现多次，每次仅移除选中的一条</span>':'上下滚动 · 点歌播放 · 右滑返回'+(listOrigin===3?'播放页':inField?'漫游':'专辑墙')+'<br><span>左滑或长按单曲，点 ＋ 添加 · 顶部 ＋ 添加整张专辑</span>',
   3:['轻点切换播控 · 双击两侧切歌 · 外圈顺时针快进，逆时针快退','自动高亮 · 空格暂停','＋ 添加歌曲 · 中间切换顺序 · 右侧打开列表'][mode]+'<br><span>上下滑循环切换 · 左滑看曲目 · 右滑回'+(shelf==='mixes'?'播放列表':inField?'漫游':'专辑墙')+'</span>',
   4:'上下滑动浏览菜单 · 点顶部返回',
   5:'右滑返回歌词',
@@ -1240,7 +1303,7 @@ function show(p,visible=false){
  view.innerHTML='<button class="top" id="back">'+(p===0?(shelf==='albums'?'我的音乐':title())+'<svg class="down" viewBox="0 0 14 10"><path d="M2 3l5 4 5-4" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>':svg('left')+title())+'</button>'
  $('back').onclick=p===0?()=>show(4):back
  if(p===0){
-  view.insertAdjacentHTML('beforeend',count?'<div id="art"></div><div id="info"></div><div id="wheel"></div><div hidden id="index"><svg viewBox="0 0 360 360"></svg></div>':'<div id="blank">暂无本地音乐</div>')
+  view.insertAdjacentHTML('beforeend',count?'<div id="art"></div><div id="info"></div><div id="wheel"></div><div hidden id="index"><svg viewBox="0 0 360 360"></svg></div>':shelf==='mixes'?'<div id="blank">请在电脑上创建播放列表</div>':'<div id="blank">暂无本地音乐</div>')
   layout();wallSync()
  }else{
   view.insertAdjacentHTML('beforeend',`<div id="sources"><button id="now" ${active?'':'disabled'}>${active?image({...current(),name:''})+'<span>'+(playing?'正在播放':elapsed>=current().duration?'已播完':'已暂停')+'<small>'+current().title+'</small></span>':'暂无播放记录'}</button><button id="local">${inField?'回到经典':'我的音乐'}</button><button id="people">艺术家</button><button id="toMix">播放列表</button><button id="toRoam" ${library.length?'':'disabled'}>${inField?'漫游设置':'进入漫游'}</button><button id="scan">设置</button><button id="exit">退出 Orbit</button></div>`)
@@ -1267,18 +1330,26 @@ function show(p,visible=false){
   $('toMix').onclick=openMixes
   $('people').onclick=()=>{roaming=false;saveWall();changeShelf('artists')}
   $('scan').onclick=settings
-  $('exit').onclick=()=>{reset();view.innerHTML='<div id="prompt"><h2>已退出 Orbit</h2><button class="primary" id="restart">重新打开</button></div>';$('hint').textContent='演示结束 · 真机退出后返回系统界面';$('restart').onclick=reset}
+  $('exit').onclick=()=>{reset(true);view.innerHTML='<div id="prompt"><h2>已退出 Orbit</h2><button class="primary" id="restart">重新打开</button></div>';$('hint').textContent='演示结束 · 真机退出后返回系统界面';$('restart').onclick=()=>show(0)}
  }
 }
-function reset(){
+function reset(reopen=false){
+ const keep=reopen===true
+ if(keep)saveBrowse()
+ stopMixScroll()
  controlsOpen=false;readVolume();hideVolume()
- artistQueue=null;active=null;started=playing=false;track=elapsed=pos=goal=mode=0;historyTracks=[];future=[];count=+$('size').value;rebuild();queueMix=listMix=entry=null;seedMixes()
+ artistQueue=null;active=null;started=playing=false;track=elapsed=pos=goal=mode=0
+ historyTracks=[];future=[];queueMix=listMix=entry=null;removedAt=0
+ if(keep&&restoreBrowse())return show(0)
+ count=+$('size').value;rebuild();configureMixes()
  const a=library.find(item=>albumKey(item)===remembered)
  if(a)focusAlbum(a)
  show(0)
 }
 for(const n of [49,12,120,3,2,1,0])$('size').add(new Option(n+' 张专辑',n))
 $('size').onchange=reset
+$('reopen').onclick=()=>reset(true)
+$('scenario').onchange=()=>{reset();openMixes()}
 const rim=$('rim')
 let rotation=0
 $('rotation').onchange=e=>{
@@ -1339,6 +1410,9 @@ rim.onpointerdown=e=>{
  if($('sheet')){
   drag={id:e.pointerId,start:point(e),last:point(e),kind:'sheet'}
   return
+ }
+ if(page===1&&listMix&&mixFrame){
+  stopMixScroll();blocked=true;drag=null;cancelHold();rim.setPointerCapture(e.pointerId);return
  }
  if(page===0)counter(false)
  const braking=page===0&&glide
@@ -1405,11 +1479,21 @@ rim.onpointermove=e=>{
   cancelHold();blocked=true;rim.setPointerCapture(e.pointerId)
   if(d.kind==='slide'&&Math.abs(dy)>Math.abs(dx)*1.25)d.kind='ignore'
  }
+ if(page===1&&listMix&&d.kind==='list'){
+  d.axis??=Math.abs(dy)>Math.abs(dx)?'y':'x'
+  if(d.axis==='y'){
+   foldRow()
+   const list=$('detail'),prior=list.scrollTop
+   list.scrollTop=d.scroll+dy
+   d.v=.35*d.v+.65*(list.scrollTop-prior)/Math.max(12,dt)
+   d.last=p;return
+  }
+ }
  if(page===1&&d.kind==='list'&&d.row&&dx>15&&dx>Math.abs(dy)*1.15){
   revealRow(d.row)
  }
  if((page===1&&dx<0||page===3)&&d.kind!=='seek'&&d.kind!=='pull'&&Math.abs(dx)>20&&Math.abs(dx)>Math.abs(dy))screenEl.dataset.edge=dx<0?'left':'right'
- if(d.kind==='list'&&e.pointerType!=='touch'&&Math.abs(dy)>Math.abs(dx))$('detail').scrollTop=d.scroll+dy
+ if(d.kind==='list'&&!listMix&&e.pointerType!=='touch'&&Math.abs(dy)>Math.abs(dx))$('detail').scrollTop=d.scroll+dy
  if(d.kind==='seek'){
   const delta=mod(p.angle-d.last.angle+180,360)-180
   if(p.r>=90&&d.last.r>=90&&Math.abs(delta)<=94.5){
@@ -1473,6 +1557,10 @@ function release(e){
   $('scrub').hidden=true;tick();reveal();return
  }
  if(d.kind==='pull'){if(!cancel&&dy< -62&&-dy>Math.abs(dx)*1.3)settings();return}
+ if(page===1&&listMix&&d.axis==='y'){
+  glideMix($('detail'),cancel||e.timeStamp-d.last.t>90?0:d.v)
+  return
+ }
  if(page===1&&d.row&&blocked&&dx>0){
   if(cancel||dx<38||dx<Math.abs(dy)*1.15)foldRow()
   else revealRow(d.row)
@@ -1550,6 +1638,7 @@ function openPreview(){
  if(location.hash==='#queue'&&mixes[0].rows.length>=5){
   openMixes();playMix(mixes[0],mixes[0].rows[4]);playing=false;mode=2;show(3);return
  }
+ if(location.hash==='#browse'){openMixes();return}
  if(location.hash==='#menu'){show(4);return}
  if(location.hash==='#playlists')return openMixes()
  if(location.hash==='#artist-order'&&library.length===49){
@@ -1576,6 +1665,16 @@ function openPreview(){
 }
 window.onhashchange=openPreview
 if(['#queue','#menu','#playlists','#lyrics','#seek','#volume','#artist-order'].includes(location.hash))openPreview()
-else show(0)
+else{
+ if(!location.hash||location.hash==='#browse'){
+  let scenario
+  try{scenario=JSON.parse(localStorage.getItem('orbit073.browse'))?.scenario}catch{}
+  if([...$('scenario').options].some(o=>o.value===scenario))$('scenario').value=scenario
+  if(location.hash==='#browse'&&!scenario)$('scenario').value='long'
+  configureMixes()
+  if(!restoreBrowse()&&location.hash==='#browse')openMixes()
+ }
+ show(0)
+}
 </script>
 </html>

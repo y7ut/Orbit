@@ -135,7 +135,7 @@ static void setting_action(int x, int y) {
 static void draw_settings(void) {
   background(-1);
   if (page == SETTINGS) {
-    label(180, 40, 180, 17, 0, 250, "‹  设置   ·   0.7.2");
+    label(180, 40, 180, 17, 0, 250, "‹  设置   ·   0.7.3");
     const char *state = disconnecting ? "正在断开"
                         : network
                             ? (connection ? "已连接 · 断开" : "连接中 · 取消")
