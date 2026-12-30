@@ -64,9 +64,7 @@ img{box-shadow:0 4px 10px #0002}
 #now small{color:inherit;opacity:.8;font:14px -apple-system,sans-serif;letter-spacing:0}
 #wheel{pointer-events:none}
 #index{position:absolute;z-index:8;top:155px;left:119px;width:122px;padding:10px;font:600 17px Menlo,monospace}
-#sources,#blank{position:absolute;inset:84px 68px 43px;display:grid;align-content:center}
-#sources button{height:58px;display:flex;align-items:center;justify-content:center;gap:12px;font-size:17px}
-#sources button+button{border-top:1px solid var(--soft)}
+#blank{position:absolute;inset:84px 68px 43px;display:grid;align-content:center}
 #screen button:not(#art button):active{opacity:.65}
 .primary,#order,#toggle,#index{background:var(--ink);color:var(--paper);border-radius:40px}
 .primary{min-width:156px;height:50px;font-size:18px;font-weight:600}
@@ -165,9 +163,6 @@ footer a{color:inherit;text-underline-offset:3px}
 #screen .rolling{display:flex;text-overflow:clip;text-align:left}
 .rolling>i{display:block;flex:none;font-style:normal;white-space:nowrap}
 #lyric strong{white-space:normal;text-wrap:balance;overflow-wrap:anywhere;font-size:24px;line-height:1.24;text-align:center;max-width:302px}
-#sources{inset:70px 75px 38px}
-#sources button{height:48px}
-#sources #now{height:60px}
 #art .tiles{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:2px;overflow:hidden;border-radius:10px;width:100%;height:100%;box-shadow:0 6px 11px #0003}
 #art .tiles img{border-radius:0;box-shadow:none;outline:none;width:100%;height:100%;min-height:0;object-fit:cover}
 #art .tiles.n2 img,#art .tiles.n3 img:first-child{grid-row:span 2}
@@ -191,9 +186,7 @@ header i:after{display:none}
 #playAlbum{position:absolute;top:25px;left:110px;width:140px;height:38px;display:flex;align-items:center;justify-content:center;gap:6px;background:var(--ink);color:var(--paper);font-size:16px;font-weight:550;border-radius:24px;z-index:2}
 #playAlbum svg{width:14px}
 #detail{mask:linear-gradient(transparent 18%,black 23% 83%,transparent 90%)}
-#sources{inset:59px 75px 35px}
-#sources button{height:42px}#sources button[hidden]{display:none}
-#sources #now{height:51px}
+#sources button[hidden]{display:none}
 #now span{min-width:0}
 #now small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #meters:has(#drift:not([hidden])) :is(small,[data-style]){display:none}
@@ -212,9 +205,18 @@ header div{flex-wrap:wrap;justify-content:center}
 #volumeHUD svg{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:currentColor}
 #volumeHUD output{position:absolute;inset:0;display:grid;place-items:center;font:600 29px/1 system-ui;font-variant-numeric:tabular-nums;letter-spacing:-.04em}
 #boundary,#endArtist{border-bottom:1px solid currentColor}
-#sources{inset:54px 75px 31px}
-#sources button{height:37px}
-#sources #now{height:50px}
+#view:has(#sources) .top,#prefs.menu #close{font-size:19px;height:50px;top:10px}
+#prefs.menu #close{position:absolute;border:0}
+.menuScroll{position:absolute;inset:60px 0 31px;overflow-y:auto;scrollbar-width:none;overscroll-behavior:contain;touch-action:pan-y;padding:9px 0 14px;mask:linear-gradient(transparent,#000 5% 95%,transparent)}
+.menuScroll>button,.menuScroll>div{width:100%;height:51px;display:flex;align-items:center;justify-content:center;position:relative;gap:12px;font-size:21px}
+.menuScroll>:not(:first-child):before{content:"";position:absolute;top:0;width:204px;height:1px;background:currentColor;opacity:.13}
+#sources #now{height:56px;padding:0 81px;font-size:19px}
+#sources #now small{font-size:15px}
+#settingsList{padding-bottom:10px}
+#prefs .menuScroll>button,#prefs .menuScroll>div{font-size:20px;height:50px}
+#prefs .menuScroll div button{width:50px;height:50px}
+#prefs #leave{color:#f6b29b}
+.menuArc{position:absolute;inset:0;width:360px;height:360px;pointer-events:none;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round}
 #view:has(#addAlbum) #playAlbum{left:96px;width:122px}
 #addAlbum,#addSong{background:var(--soft);border-radius:50%;display:grid;place-items:center}
 #addAlbum{position:absolute;left:226px;top:25px;width:38px;height:38px;z-index:3}
@@ -1114,16 +1116,30 @@ function adjustVolume(step){
  if(page===7)prefs()
 }
 readVolume()
+function menuScroll(list,offset=0){
+ list.classList.add('menuScroll')
+ if(list.scrollHeight<=list.clientHeight)return
+ list.insertAdjacentHTML('afterend','<svg class="menuArc" viewBox="0 0 360 360" aria-hidden="true"><path d="M333 99 A173 173 0 0 1 333 261" opacity=".16"/><path d="M333 99 A173 173 0 0 1 333 261" pathLength="100" opacity=".76"/></svg>')
+ const thumb=list.nextElementSibling.lastElementChild
+ list.onscroll=()=>{
+  const size=100*list.clientHeight/list.scrollHeight
+  thumb.setAttribute('stroke-dasharray',size+' 101')
+  thumb.setAttribute('stroke-dashoffset',-100*list.scrollTop/list.scrollHeight)
+ }
+ list.scrollTop=offset
+ list.onscroll()
+}
 function settings(){returnPage=page===4?0:page;show(7)}
 function prefs(){
+ const offset=$('settingsList')?.scrollTop||0
  const online=$('network').value!=='off'
  view.innerHTML='<section id="prefs">'+(page===7?`
  <button id="close">‹　设置　·　0.6.5</button>
- <button id="wifi">Wi-Fi　${online?'已连接 · 断开':'连接已存网络'}</button>
+ <section id="settingsList"><button id="wifi">Wi-Fi　${online?'已连接 · 断开':'连接已存网络'}</button>
  <div>${volMuted?'系统已静音':!volMax?'系统音量不可用':`<button id="less">−</button>音量 ${vol}/${volMax}<button id="more">+</button>`}</div>
  <button id="cache">封面缓存</button>
  <button id="update">${updating?syncMarkup():updated?'已同步 · 再次同步':'同步曲库'}</button>
- <button id="leave">退出 Orbit</button>`:page===8?`
+ <button id="leave">退出 Orbit</button></section>`:page===8?`
  <button id="close">‹　设置</button><h2>封面 ${used.toFixed(1)} MiB</h2>
  <small>TF 卡可用 30.5 GiB　·　${count*12} 首</small>
  <button id="limit">${cap?'上限　'+cap+' MiB':'仅内存'}　›</button>
@@ -1132,6 +1148,8 @@ function prefs(){
  <small>保留音乐、歌词、索引和设置</small><button id="confirm">确认清理</button>`)+'</section>'
  $('close').onclick=back
  if(page===7){
+  $('prefs').classList.add('menu')
+  menuScroll($('settingsList'),offset)
   $('wifi').onclick=()=>{$('network').value=online?'off':'on';prefs()}
   if($('less'))$('less').onclick=()=>adjustVolume(-1)
   if($('more'))$('more').onclick=()=>adjustVolume(1)
@@ -1155,6 +1173,7 @@ function prefs(){
 $('network').addEventListener('change',()=>{if(page===7)prefs()})
 function back(){if($('sheet'))return closeSheet();if(foldRow())return;if(page>=7)return show(page===7?returnPage:page-1);show(page===1?listOrigin:page===6?5:page===5?3:0)}
 function show(p,visible=false){
+ const menuOffset=$('sources')?.scrollTop||0
  closeSheet();$('notice')?.remove()
  cancelAnimationFrame(demoFrame)
  cancelAnimationFrame(roamFrame);trip?.cancel();trip=null
@@ -1183,13 +1202,13 @@ function show(p,visible=false){
   b.onclick=()=>{if(label==='播放列表')return openMixes();if(id===0)return switchWall(roamTab);if(m!=null)mode=m;show(id)}
   nav.append(b)
  }
- if(p>=7){$('hint').textContent='模拟设置 · 键盘 + / − 调系统音量 · 点顶部或右滑返回';return prefs()}
+ if(p>=7){$('hint').textContent='键盘 + / − 调音量 · 点顶部或右滑返回';return prefs()}
  bg(p===3||p>=5?current().id:p===1?(listMix||listAlbum).id:count?item().id:null)
  $('hint').innerHTML={
   0:shelf==='mixes'?'横滑切换播放列表 · 轻点看曲目 · 长按封面播放<br><span>背景取自首曲专辑 · 周末留声为空列表</span>':shelf==='artists'?'轻点艺术家查看专辑 · 顶部菜单返回我的音乐':count?'横滑翻专辑 · 沿外圈转动看进度 · 轻点封面看曲目 · 长按松手播放<br><span>顶部下拉进设置 · 滑行中轻点刹停</span>':'暂无本地音乐，请调整模拟专辑数量',
   1:listMix?'左滑或长按单曲，点 − 移除 · 右滑收起或返回<br><span>同一首歌可出现多次，每次仅移除选中的一条</span>':'上下滚动 · 点歌播放 · 右滑返回'+(listOrigin===3?'播放页':inField?'漫游':'专辑墙')+'<br><span>左滑或长按单曲，点 ＋ 添加 · 顶部 ＋ 添加整张专辑</span>',
   3:['轻点切换播控 · 双击两侧切歌 · 外圈顺时针快进，逆时针快退','自动高亮 · 空格暂停','＋ 添加歌曲 · 中间切换顺序 · 右侧打开列表'][mode]+'<br><span>上下滑循环切换 · 左滑看曲目 · 右滑回'+(shelf==='mixes'?'播放列表':inField?'漫游':'专辑墙')+'</span>',
-  4:'选择「设置」管理 Wi-Fi、音量和封面缓存',
+  4:'上下滑动浏览菜单 · 点顶部返回',
   5:'右滑返回歌词',
   6:'点「使用此歌词」保存到本次演示 · 右滑返回候选列表'
  }[p]
@@ -1216,6 +1235,7 @@ function show(p,visible=false){
   layout();wallSync()
  }else{
   view.insertAdjacentHTML('beforeend',`<div id="sources"><button id="now" ${active?'':'disabled'}>${active?image({...current(),name:''})+'<span>'+(playing?'正在播放':elapsed>=current().duration?'已播完':'已暂停')+'<small>'+current().title+'</small></span>':'暂无播放记录'}</button><button id="local">${inField?'回到经典':'我的音乐'}</button><button id="people">艺术家</button><button id="toMix">播放列表</button><button id="toRoam" ${library.length?'':'disabled'}>${inField?'漫游设置':'进入漫游'}</button><button id="scan">设置</button><button id="exit">退出 Orbit</button></div>`)
+  menuScroll($('sources'),menuOffset)
   $('now').onclick=()=>{mode=0;show(3)}
   $('local').onclick=()=>switchWall(false)
   $('toRoam').onclick=()=>{
@@ -1314,6 +1334,12 @@ rim.onpointerdown=e=>{
  if(page===0)counter(false)
  const braking=page===0&&glide
  if(braking){cancelAnimationFrame(frame);glide=false;pos=goal=mod(Math.round(pos));layout()}
+ const menu=e.target.closest('.menuScroll')
+ if(menu){
+  const start=point(e)
+  drag={id:e.pointerId,start,last:start,kind:'menu',menu,scroll:menu.scrollTop}
+  return
+ }
  if(page===0&&$('restart')||page===4)return
  const p=point(e)
  if(p.r>192)return
@@ -1343,6 +1369,12 @@ rim.onpointermove=e=>{
  const d=drag
  if(!d||e.pointerId!==d.id)return
  const p=point(e),dx=d.start.x-p.x,dy=d.start.y-p.y,dt=Math.max(5,p.t-d.last.t)
+ if(d.kind==='menu'){
+  if(!blocked&&Math.hypot(dx,dy)<7)return
+  if(!blocked){blocked=true;rim.setPointerCapture(d.id)}
+  if(e.pointerType!=='touch'&&Math.abs(dy)>Math.abs(dx))d.menu.scrollTop=d.scroll+dy
+  d.last=p;return
+ }
  if(d.kind==='rowHeld')return
  if(d.kind==='sheet'){d.last=p;return}
  if(d.kind==='roam')return moveRoam(d,p)
@@ -1405,6 +1437,11 @@ function release(e){
  if(d.kind==='sheet'){
   drag=null
   if(e.type==='pointerup'&&d.last.x-d.start.x>38&&d.last.x-d.start.x>Math.abs(d.last.y-d.start.y)){blocked=true;closeSheet()}
+  return
+ }
+ if(d.kind==='menu'){
+  drag=null
+  if(e.type==='pointerup'&&d.last.x-d.start.x>Math.max(38,Math.abs(d.last.y-d.start.y)*1.3))back()
   return
  }
  if(d.kind==='rowHeld'){
@@ -1501,6 +1538,7 @@ function previewBoundary(last){
  elapsed=current().duration-4
 }
 function openPreview(){
+ if(location.hash==='#menu'){show(4);return}
  if(location.hash==='#playlists')return openMixes()
  if(location.hash==='#artist-order'&&library.length===49){
   previewBoundary(false);return
@@ -1525,7 +1563,7 @@ function openPreview(){
  }else switchWall(location.hash==='#roam')
 }
 window.onhashchange=openPreview
-if(['#playlists','#lyrics','#seek','#volume','#artist-order'].includes(location.hash))openPreview()
+if(['#menu','#playlists','#lyrics','#seek','#volume','#artist-order'].includes(location.hash))openPreview()
 else show(0)
 </script>
 </html>

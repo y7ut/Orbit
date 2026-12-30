@@ -1,3 +1,7 @@
+# 五行菜单交互实验
+
+[主菜单预览](../prototype/menu-preview.html) 在 360 px 圆屏上使用 21 px 主菜单文字、51 px 普通行高，播放状态行 56 px。设置页使用 20 px 文字、50 px 行高。Chrome 检查五行可见、拖动不触发选项和固定返回。390 × 844 模拟触屏验证滑到设置并从音量加键起滑没有调节音量。未验证真机。
+
 # 播放列表交互实验
 
 [完整原型的播放列表入口](../prototype/playlists-preview.html) · [操作说明](../prototype/README.md)
