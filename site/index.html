@@ -86,13 +86,14 @@
         <label for="playlist-name">歌单名称</label>
         <div class="fields">
           <div class="filename">
-            <input id="playlist-name" placeholder="例如，周末散步" required autocomplete="off" aria-describedby="result">
+            <input id="playlist-name" placeholder="空房间" required autocomplete="off" aria-describedby="result">
             <span>.m3u8</span>
           </div>
           <button class="primary" type="submit">生成并下载</button>
         </div>
         <p id="result" role="status">在浏览器本地生成，文件大小为 0 字节。</p>
       </form>
+      <small class="playlist-tip">整理歌单时，可以把已有的 .m3u8 文件发给 Claude Code、ChatGPT 或豆包，按喜好排序、去重。记得保留歌曲路径，备份原文件后再替换。</small>
     </div>
   </section>
   <section id="install">

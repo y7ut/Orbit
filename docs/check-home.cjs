@@ -37,6 +37,9 @@ const fs = require('node:fs')
       assert.equal(await page.locator('#features #playlists').count(), 1)
       assert.equal(await page.locator('#playing article').count(), 3)
       const input = page.locator('#playlist-name')
+      assert.equal(await input.getAttribute('placeholder'), '空房间')
+      assert.equal(await input.inputValue(), '')
+      assert.match(await page.locator('#create .playlist-tip').innerText(), /Claude Code.*ChatGPT.*豆包/)
       const submit = page.locator('#playlist-form button')
       const downloads = []
       page.on('download', file => downloads.push(file))
@@ -45,7 +48,7 @@ const fs = require('node:fs')
         await submit.click()
         assert.equal(await input.getAttribute('aria-invalid'), 'true')
       }
-      for (const [value, name] of [['我的收藏','我的收藏'],['  深夜 驾驶.M3U8  ','深夜 驾驶'],['jazz.m3u8.m3u8','jazz']]) {
+      for (const [value, name] of [['空房间','空房间'],['我的收藏','我的收藏'],['  深夜 驾驶.M3U8  ','深夜 驾驶'],['jazz.m3u8.m3u8','jazz']]) {
         await input.fill(value)
         const waiting = page.waitForEvent('download', {timeout:3000})
         await submit.click()
@@ -54,7 +57,7 @@ const fs = require('node:fs')
         assert.equal(fs.statSync(await download.path()).size, 0)
         if (name === '我的收藏') await download.saveAs('output/我的收藏.m3u8')
       }
-      assert.equal(downloads.length, 3)
+      assert.equal(downloads.length, 4)
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
       await page.locator('nav a[href="#install"]').click()
       assert(page.url().endsWith('#install'))
