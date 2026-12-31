@@ -19,7 +19,7 @@ const fs = require('node:fs')
       assert.equal(await page.locator('#download').getAttribute('href'),
         width === 1366 ? releases + '/download/v1.2.3/' + asset.name : releases)
       await page.screenshot({path:'output/home-' + width + '.png',fullPage:true})
-      assert.equal(await page.locator('img').count(), 4)
+      assert.equal(await page.locator('img').count(), 13)
       const screenshots = await page.locator('img').evaluateAll(images => images.map(img => img.src))
       for (const url of screenshots) {
         const png = fs.readFileSync(new URL(url))
@@ -30,6 +30,27 @@ const fs = require('node:fs')
       assert(await page.evaluate(() => [...document.images].every(img => img.naturalWidth === 360)))
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
       assert.equal(await page.evaluate(() => document.getAnimations().length), 0)
+      await page.locator('nav a[href="#playlists"]').click()
+      const input = page.locator('#playlist-name')
+      const submit = page.locator('#playlist-form button')
+      const downloads = []
+      page.on('download', file => downloads.push(file))
+      for (const invalid of ['   ', '.m3u8', 'a/b', '._hidden', 'CON', '歌'.repeat(84)]) {
+        await input.fill(invalid)
+        await submit.click()
+        assert.equal(await input.getAttribute('aria-invalid'), 'true')
+      }
+      for (const [value, name] of [['我的收藏','我的收藏'],['  深夜 驾驶.M3U8  ','深夜 驾驶'],['jazz.m3u8.m3u8','jazz']]) {
+        await input.fill(value)
+        const waiting = page.waitForEvent('download', {timeout:3000})
+        await submit.click()
+        const download = await waiting
+        assert.equal(download.suggestedFilename(), name + '.m3u8')
+        assert.equal(fs.statSync(await download.path()).size, 0)
+        if (name === '我的收藏') await download.saveAs('output/我的收藏.m3u8')
+      }
+      assert.equal(downloads.length, 3)
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
       await page.locator('nav a[href="#install"]').click()
       assert(page.url().endsWith('#install'))
       assert.deepEqual(errors, [])

@@ -8,8 +8,8 @@
 </defs>
 <g filter="url(#pen)" stroke="#201f1e" stroke-width="10" stroke-linejoin="round" stroke-linecap="round" fill="#201f1e">
 <use href="#case" x="6" y="11"/>
-<path fill="#88d9d4" stroke-width="8" d="M778 66 L779 41 Q780 34 792 34 L838 35 Q848 35 848 45 L848 68Z M932 138 L959 138 Q969 139 969 149 L969 182 Q969 191 959 191 L934 191Z M932 254 L961 254 Q970 255 970 269 L969 366 Q969 376 958 376 L930 376Z M933 411 L959 411 Q969 412 969 424 L969 520 Q968 532 957 532 L932 532Z"/>
-<use href="#case" fill="#88d9d4"/>
+<path fill="#ffce72" stroke-width="8" d="M778 66 L779 41 Q780 34 792 34 L838 35 Q848 35 848 45 L848 68Z M932 138 L959 138 Q969 139 969 149 L969 182 Q969 191 959 191 L934 191Z M932 254 L961 254 Q970 255 970 269 L969 366 Q969 376 958 376 L930 376Z M933 411 L959 411 Q969 412 969 424 L969 520 Q968 532 957 532 L932 532Z"/>
+<use href="#case" fill="#ffce72"/>
 <path d="M104 146l84 9 M153 110l-15 82 M119 118l54 63 M117 177l62-55" stroke-width="9" fill="none"/>
 <path d="M499 123 C709 120 879 293 878 502 C875 714 714 877 498 878 C285 876 119 706 122 497 C125 287 296 123 499 123Z" stroke-width="8"/>
 <path fill="none" stroke="#fff" opacity=".78" stroke-width="7" d="M790 82l72-1 M880 82q35 1 36 40l1 77"/>

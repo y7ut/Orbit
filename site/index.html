@@ -11,7 +11,7 @@
 <body>
 <header>
   <a class="brand" href="#top"><i></i>Orbit</a>
-  <nav><a href="#features">功能</a><a href="#install">安装</a><a href="https://github.com/y7ut/Orbit">GitHub ↗</a></nav>
+  <nav><a href="#features">功能</a><a href="#playlists">歌单</a><a href="#install">安装</a><a href="https://github.com/y7ut/Orbit">GitHub ↗</a></nav>
 </header>
 <main id="top">
   <section class="hero">
@@ -35,17 +35,92 @@
     <h2>浏览曲库</h2>
     <div class="columns">
       <article>
-        <img src="albums.png" alt="专辑封面墙，当前选中 Deaf Safari">
-        <div><h3>专辑</h3><p>滑动封面，长按播放整张专辑。</p></div>
+        <img src="albums.png" alt="Orbit 专辑墙界面">
+        <h3>专辑墙</h3>
+        <p>沿圆屏外圈转动，快速翻找专辑。</p>
       </article>
       <article>
-        <img src="artists.png" alt="The Strokes 的专辑拼贴">
-        <div><h3>艺术家</h3><p>选一位喜欢的歌手，跨专辑连听。</p></div>
+        <img src="artists.png" alt="Orbit 艺术家界面">
+        <h3>艺术家</h3>
+        <p>按歌手跨专辑连续播放。</p>
       </article>
       <article>
-        <img src="tracks.png" alt="专辑曲目与时长列表">
-        <div><h3>曲目</h3><p>轻点播放，左滑点 ＋ 加入歌单。</p></div>
+        <img src="tracks.png" alt="Orbit 曲目列表界面">
+        <h3>曲目列表</h3>
+        <p>点顶部 ＋，整张专辑加入歌单。</p>
       </article>
+      <article>
+        <img src="drift.png" alt="Orbit 无限漫游界面">
+        <h3>无限漫游</h3>
+        <p>封面自动漂移，轻点即可播放。</p>
+      </article>
+    </div>
+  </section>
+  <section id="playing">
+    <h2>正在播放</h2>
+    <div class="columns">
+      <article>
+        <img src="cover.png" alt="Orbit 环形进度条界面">
+        <h3>环形进度条</h3>
+        <p>展开播控，沿外圈转动快进或快退。</p>
+      </article>
+      <article>
+        <img src="info.png" alt="Orbit 歌曲信息界面">
+        <h3>歌曲信息</h3>
+        <p>上下滑动，查看格式和采样率。</p>
+      </article>
+      <article>
+        <img src="lyrics.png" alt="Orbit 同步歌词界面">
+        <h3>同步歌词</h3>
+        <p>逐行高亮，缺词时可联网匹配。</p>
+      </article>
+      <article>
+        <img src="volume.png" alt="Orbit 系统音量界面">
+        <h3>系统音量</h3>
+        <p>按实体键，与原厂播放器同步。</p>
+      </article>
+    </div>
+  </section>
+  <section id="playlists">
+    <div class="section-heading"><h2>播放列表</h2><a href="#create">新建空歌单 ↓</a></div>
+    <div class="columns">
+      <article>
+        <img src="mix.png" alt="Orbit 拼贴封面界面">
+        <h3>拼贴封面</h3>
+        <p>轻点看曲目，长按从头播放。</p>
+      </article>
+      <article>
+        <img src="picker.png" alt="Orbit 快速添加界面">
+        <h3>快速添加</h3>
+        <p>在歌曲信息页点 ＋，选择目标歌单。</p>
+      </article>
+      <article>
+        <img src="resume.png" alt="Orbit 记住位置界面">
+        <h3>记住位置</h3>
+        <p>重开后回到上次浏览的歌单。</p>
+      </article>
+      <article>
+        <img src="remove.png" alt="Orbit 整理歌单界面">
+        <h3>整理歌单</h3>
+        <p>左滑点 −，移出歌单不删原曲。</p>
+      </article>
+    </div>
+    <div class="maker" id="create">
+      <div>
+        <h3>新建空歌单</h3>
+        <p>将文件放入 TF 卡根目录的 <code>Playlists/</code>，再进入「播放列表」添加歌曲。请勿覆盖同名歌单。</p>
+      </div>
+      <form id="playlist-form">
+        <label for="playlist-name">歌单名称</label>
+        <div class="fields">
+          <div class="filename">
+            <input id="playlist-name" placeholder="例如，周末散步" required autocomplete="off" aria-describedby="result">
+            <span>.m3u8</span>
+          </div>
+          <button class="primary" type="submit">生成并下载</button>
+        </div>
+        <p id="result" role="status">在浏览器本地生成，文件大小为 0 字节。</p>
+      </form>
     </div>
   </section>
   <section id="install">
