@@ -278,7 +278,7 @@ static void stroke(int x, int y, int u, int v, float width, int alpha) {
     }
 }
 void order_icon(int order, int y) {
-  int x = 137;
+  int x = 145;
   if (order == 0) {
     for (int i = -1; i <= 1; i++)
       stroke(x - 8, y + i * 5, x + 6 - i * 2, y + i * 5, 2, 238);

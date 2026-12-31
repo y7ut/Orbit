@@ -542,6 +542,12 @@ static int regression(int hardware) {
   CHECK(page == LYRICS)
   swipe(170, 260, 170, 90);
   CHECK(page == INFO) save_frame("info");
+  for (int i = 0; i < 12; i++) {
+    swipe(112 + i, 254, 112 + i, 254);
+    swipe(236 + i, 254, 236 + i, 254);
+    CHECK(page == INFO && !order && !sheet && !job.op)
+  }
+  fprintf(stderr, "Song action gaps PASS\n");
   swipe(180, 157, 180, 157);
   CHECK(page == LIST && view == queue)
   swipe(80, 180, 240, 180);

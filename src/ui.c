@@ -270,6 +270,11 @@ static void play_album(int a) {
 static void settings(void);
 static void setting_action(int, int);
 #include "seek.inc"
+enum { ORDER_WIDTH = 112, ACTION_SIZE = 48, ACTION_Y = 254 };
+static int order_hit(int x, int y) {
+  int dx = abs(x - 180) - (ORDER_WIDTH - ACTION_SIZE) / 2;
+  return hypotf(dx > 0 ? dx : 0, y - ACTION_Y) < ACTION_SIZE / 2;
+}
 static void classic_touch(int x, int y, int down) {
   if (!down && !d.down)
     return;
@@ -518,14 +523,14 @@ static void classic_touch(int x, int y, int down) {
       search_lyrics();
     } else if (page == INFO && !d.moved && abs(y - 157) < 17) {
       list(queue);
-    } else if (page == INFO && !d.moved && abs(y - 254) < 29) {
-      if (abs(x - 88) < 26)
+    } else if (page == INFO && !d.moved && abs(y - ACTION_Y) < ACTION_SIZE / 2) {
+      if (hypotf(x - 88, y - ACTION_Y) < ACTION_SIZE / 2)
         choose(queue, song);
-      else if (abs(x - 180) < 65) {
+      else if (order_hit(x, y)) {
         order = (order + 1) % 4;
         save_playback();
         reset_shuffle();
-      } else if (hypotf(x - 272, y - 254) < 27)
+      } else if (hypotf(x - 272, y - ACTION_Y) < ACTION_SIZE / 2)
         queue_list();
     } else if (page == COVER && !d.moved) {
       if (abs(x - 180) > 55 && lastTap && now - lastTap < 320 &&
@@ -889,19 +894,18 @@ static void render(void) {
       label(180, 196, 272, 15, 0, 250, "%s%s   %s%.4g kHz",
             lossless ? "无损  " : "", t->format, bits, t->rate / 1000.);
       const char *names[] = {"顺序播放", "专辑循环", "单曲循环", "随机播放"};
-      int down =
-          d.down && !d.moved && abs(d.x - 180) < 65 && abs(d.y - 254) < 29;
-      sign_button(88, 254, 48, 1);
-      capsule(180, 254, 134, 52, down, 1);
+      int down = d.down && !d.moved && order_hit(d.x, d.y);
+      sign_button(88, ACTION_Y, ACTION_SIZE, 1);
+      capsule(180, ACTION_Y, ORDER_WIDTH, ACTION_SIZE, down, 1);
       Color saved = ink;
       ink = paper;
-      order_icon(order, 254 + down);
-      label(195, 254 + down, 94, 17, 0, 256, "%s",
+      order_icon(order, ACTION_Y + down);
+      label(192, ACTION_Y + down, 72, 16, 0, 256, "%s",
             mix_queue >= 0 && order == 1 ? "列表循环" : names[order]);
       ink = saved;
-      capsule(272, 254, 48, 48,
-              d.down && !d.moved && hypotf(d.x - 272, d.y - 254) < 31, 0);
-      queue_icon(272, 254);
+      capsule(272, ACTION_Y, ACTION_SIZE, ACTION_SIZE,
+              d.down && !d.moved && hypotf(d.x - 272, d.y - ACTION_Y) < ACTION_SIZE / 2, 0);
+      queue_icon(272, ACTION_Y);
     }
   }
   if (d.down && d.moved && !d.seek && pull != 2 &&

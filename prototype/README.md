@@ -1,6 +1,6 @@
 # Orbit 圆屏原型
 
-[完整原型](prototype.html) · [播放列表交互预览](playlists-preview.html) · [漫游](prototype.html#roam) · [歌词演示](prototype.html#lyrics) · [开发指南](../Agent.md)
+[完整原型](prototype.html) · [歌曲信息页](song-preview.html) · [播放列表交互预览](playlists-preview.html) · [漫游](prototype.html#roam) · [歌词演示](prototype.html#lyrics) · [开发指南](../Agent.md)
 
 ## [0.7.5 拼接封面与快滑预览](covers.html)
 

@@ -107,10 +107,11 @@ img{box-shadow:0 4px 10px #0002}
 #song .number{font:14px Menlo,monospace;opacity:.82}
 #song .spec{display:flex;align-items:center;gap:9px;margin:19px 0 21px;font-size:15px}
 #song .spec b{font:600 13px Menlo,monospace;background:var(--soft);padding:4px 10px;border-radius:18px}
-.actions,#order,#queue{display:flex;align-items:center;justify-content:center;gap:10px}
-#order,#queue{height:52px;font-size:17px}
-#order{width:156px;font-weight:600}
-#queue{width:52px;background:var(--soft);border-radius:50%}
+.actions,#order,#queue{display:flex;align-items:center;justify-content:center}
+.actions{position:absolute;top:230px;gap:12px}
+#order{width:112px;height:48px;gap:6px;font-size:16px;font-weight:600;white-space:nowrap}
+#order svg{width:18px;height:18px}
+#queue{width:48px;height:48px;background:var(--soft);border-radius:50%}
 #queue svg{width:23px;height:23px}
 #prompt{justify-content:center;gap:12px}
 #prompt h2{margin:0;font-size:23px}
@@ -226,8 +227,6 @@ header div{flex-wrap:wrap;justify-content:center}
 #addAlbum{position:absolute;left:226px;top:25px;width:38px;height:38px;z-index:3}
 #addSong{width:48px;height:48px}
 #addSong svg,#addAlbum svg{width:22px;height:22px}
-.actions #order{width:134px;gap:6px}
-.actions #queue{width:48px;height:48px}
 #art .emptyMix{display:grid;place-items:center;width:100%;height:100%;background:var(--soft);border-radius:14px;font-size:68px}
 #detail .row[data-artist]{font-size:17px;padding-bottom:16px}
 .row[data-artist]:after{content:attr(data-artist);position:absolute;bottom:4px;left:calc(var(--pad) + 33px);font-size:13px;font-weight:400;opacity:.73}
@@ -1743,6 +1742,10 @@ function openPreview(){
   previewBoundary(false);return
  }
  hideVolume()
+ if(location.hash==='#song'&&library.length){
+  active=anchor();track=0;elapsed=0;started=true;playing=false;mode=2
+  queueMix=null;order=0;show(3);return
+ }
  if(location.hash==='#volume'&&library.length){
   active=anchor();track=1;started=true;playing=false;controlsOpen=false;mode=0
   show(3)
@@ -1762,7 +1765,7 @@ function openPreview(){
  }else switchWall(location.hash==='#roam')
 }
 window.onhashchange=()=>{if(location.hash==='#covers')configureMixes();openPreview()}
-if(['#covers','#queue','#menu','#playlists','#lyrics','#seek','#volume','#artist-order'].includes(location.hash))openPreview()
+if(['#song','#covers','#queue','#menu','#playlists','#lyrics','#seek','#volume','#artist-order'].includes(location.hash))openPreview()
 else{
  if(!location.hash||location.hash==='#browse'){
   let scenario
