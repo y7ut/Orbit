@@ -1,7 +1,7 @@
 // Device integration tests use the same input handlers and renderer as the app.
 static void raw_frame(const char *name) {
   char path[100];
-  snprintf(path, sizeof path, "orbit078-%s.raw", name);
+  snprintf(path, sizeof path, "orbit079-%s.raw", name);
   FILE *f = fopen(path, "wb");
   if (f) {
     fwrite(screen, sizeof screen, 1, f);
