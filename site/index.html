@@ -4,22 +4,20 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Orbit · SNOWSKY DISC 本地音乐播放器</title>
-<meta name="description" content="在 DISC 圆屏上漫游专辑封面、跟读同步歌词、整理 M3U8 歌单。下载 Orbit，查看 TF 卡安装指南。">
+<meta name="description" content="Orbit 是为 SNOWSKY DISC 设计的本地音乐播放器，支持无限漫游、同步歌词和 M3U8 歌单。">
 <link rel="stylesheet" href="style.css">
 <script defer src="home.js"></script>
 </head>
 <body>
 <header>
   <a class="brand" href="#top"><i></i>Orbit</a>
-  <nav><a href="#features">功能</a><a href="#install">安装指南</a><a href="https://github.com/y7ut/Orbit">GitHub ↗</a></nav>
+  <nav><a href="#features">功能</a><a href="#install">安装</a><a href="https://github.com/y7ut/Orbit">GitHub ↗</a></nav>
 </header>
 <main id="top">
   <section class="hero">
     <div class="copy">
-      <small>SNOWSKY DISC　 /　 本地音乐播放器</small>
-      <h1>Orbit<span>.</span></h1>
-      <h2>在圆屏上，漫游你的唱片架。</h2>
-      <p>滑过一张张专辑封面，点开想听的那一张。<br>用同步歌词跟唱，把喜欢的歌随手收进歌单。</p>
+      <h1>Orbit</h1>
+      <p>为 SNOWSKY DISC 设计的本地播放器</p>
       <div class="actions">
         <a class="primary" id="download" href="https://github.com/y7ut/Orbit/releases">
           <svg width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none"><path d="M12 2v13m-6-6 6 6 6-6M4 15v6h16v-6"/></svg>
@@ -30,31 +28,32 @@
       <aside>适配 DISC v273　 ·　 <a id="notes" href="https://github.com/y7ut/Orbit/releases">查看所有版本 ↗</a></aside>
     </div>
     <figure>
-      <div class="rim">
-        <div class="screen">
-          <div class="scene" aria-hidden="true"></div>
-          <div class="readout"><strong>日落航线</strong><small>COASTLINE</small></div>
-          <div class="ring"></div>
-        </div>
-      </div>
-      <figcaption><button aria-label="上一张示意图">←</button><span aria-live="polite">01 / 03　播放示意</span><button aria-label="下一张示意图">→</button></figcaption>
+      <img src="roam.png" alt="Orbit 无限漫游界面，圆屏上平铺着多张专辑封面">
     </figure>
   </section>
   <section id="features">
-    <small>01　 /　 探索 ORBIT</small>
+    <h2>浏览曲库</h2>
     <div class="columns">
-      <article><i class="tiles"></i><h3>无限漫游</h3><p>让封面墙自己缓缓漂移，或朝任意方向滑动。轻点直接播放，长按展开曲目。</p></article>
-      <article><i class="lines"></i><h3>同步歌词</h3><p>优先读取歌曲旁的 LRC 文件，跟着进度逐行高亮。缺少歌词时，联网手动匹配，预览后再保存。</p></article>
-      <article><i class="list"></i><h3>随手加歌</h3><p>按一下 ＋，把单曲或整张专辑加进歌单。用电脑也能编辑 TF 卡里的 M3U8 文件。</p></article>
+      <article>
+        <img src="albums.png" alt="专辑封面墙，当前选中 Deaf Safari">
+        <div><h3>专辑</h3><p>滑动封面，长按播放整张专辑。</p></div>
+      </article>
+      <article>
+        <img src="artists.png" alt="The Strokes 的专辑拼贴">
+        <div><h3>艺术家</h3><p>选一位喜欢的歌手，跨专辑连听。</p></div>
+      </article>
+      <article>
+        <img src="tracks.png" alt="专辑曲目与时长列表">
+        <div><h3>曲目</h3><p>轻点播放，左滑点 ＋ 加入歌单。</p></div>
+      </article>
     </div>
   </section>
   <section id="install">
-    <small>02　 /　 安装指南</small>
-    <h2>三步开始听歌</h2>
+    <h2>安装到 DISC</h2>
     <ol>
-      <li>先备份旧版设置和歌词。在 <a href="#download">下载区</a> 获取 Orbit 安装包，选择 <code>Orbit-beta*.zip</code>。</li>
-      <li>解压到 TF 卡的 <code>apps/</code> 下，保留压缩包里的 Orbit 版本目录和全部文件。</li>
-      <li>更新 DISC 系统曲库，然后在设备上打开该目录里的 <code>app.json</code>。Orbit 会同步系统已收录的歌曲。</li>
+      <li><a href="#download">下载 ZIP</a>，升级前先备份设置和歌词。</li>
+      <li>解压到 TF 卡的 <code>apps/</code>，保留 Orbit 版本目录。</li>
+      <li>更新系统曲库，在 DISC 上打开版本目录里的 <code>app.json</code>。</li>
     </ol>
   </section>
 </main>
