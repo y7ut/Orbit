@@ -4,7 +4,7 @@
 
 [Pages 工作流](../.github/workflows/pages.yml) 只上传 [site](../site/) 目录。首次启用时，在仓库 Settings → Pages → Build and deployment → Source 选择 GitHub Actions。将工作流和主页合入并推送到 main 后，修改 site 或 Pages 工作流会自动部署，也可从 Actions 手动运行 Orbit homepage。默认项目地址预计为 https://y7ut.github.io/Orbit/ ，以部署结果为准。
 
-直接打开 [index.html](../site/index.html) 预览。杏黄色手绘 DISC 内和下方功能区共使用 13 张 DISC v273 上 Orbit 0.7.8 的静态渲染帧。播放列表使用隔离示例数据。新建歌单工具在浏览器本地下载 0 字节文件，不上传歌单名。将文件放入 TF 卡根目录的 Playlists/，避免覆盖同名歌单。安装 Playwright 和 Chrome 后可运行 `node docs/check-home.cjs` 检查页面。主页从 y7ut/Orbit 的最新公开 Release 匹配版本和 ZIP，失败则保留发布列表链接。迁移仓库时同步调整 HTML、JS 和测试里的地址。
+直接打开 [index.html](../site/index.html) 预览。杏黄色手绘 DISC 内和下方功能区共使用 8 张 DISC v273 上 Orbit 0.7.8 的静态渲染帧。播放列表使用隔离示例数据。新建歌单工具在浏览器本地下载 0 字节文件，不上传歌单名。将文件放入 TF 卡根目录的 Playlists/，避免覆盖同名歌单。安装 Playwright 和 Chrome 后可运行 `node docs/check-home.cjs` 检查页面。主页从 y7ut/Orbit 的最新公开 Release 匹配版本和 ZIP，失败则保留发布列表链接。迁移仓库时同步调整 HTML、JS 和测试里的地址。
 
 公开下载需要访客有权读取 Release。私有仓库即便启用了公开 Pages，也不会公开其 Release 附件。若要保留私有源码并公开分发，建议单独建公开分发仓库承载主页和安装包。不要把访问令牌写入网页。[GitHub Pages 配置说明](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
 
