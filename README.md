@@ -1,6 +1,8 @@
 # Orbit · SNOWSKY DISC
 
-本地 Git 开发仓库，从 Beta 0.6.3 开始。当前版本见 [VERSION](VERSION)。
+[主页源码](site/index.html) · [下载与校验文件](https://github.com/y7ut/Orbit/releases) · [GitHub 发布说明](docs/publishing.md)
+
+开发记录从 Beta 0.6.3 开始。当前版本见 [VERSION](VERSION)。
 
 [完整交互原型](prototype/prototype.html) · [漫游](prototype/prototype.html#roam) · [歌词](prototype/prototype.html#lyrics) · [开发与发布流程](Agent.md) · [变更日志](CHANGELOG.md) · [蓝牙耳机输出计划](docs/bluetooth.md) · [0.7.x 计划](docs/roadmap-0.7.md) · [音频调研 issue](docs/audio-transitions.md)
 
