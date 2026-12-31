@@ -29,6 +29,7 @@ static int nearest(float f){return (int)floorf(f+.5f);}
 #define mosaic(...) 0
 #define play_album(...)
 #define list(...)
+#define warm_squares() ((void)0)
 #include "roam.inc"
 static void begin(int a,int i,int reset){
  assert(a>=0 && a<lib.count && i>=0 && i<length(a));

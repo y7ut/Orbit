@@ -8,6 +8,7 @@ async page=>{
  const m=page.mouse,at=async(x,y)=>{const r=await page.locator('#screen').boundingBox();return [r.x+x*r.width/360,r.y+y*r.height/360]}
  const shot=name=>page.locator('#screen').screenshot({path:'build/web-'+name+'.png'})
  await test("!!$('field')")
+ await test("gridStride(73)===32&&field.stride===gridStride(library.length)")
  const start=await page.evaluate(()=>field.x)
  await wait(160);await test('field.x<'+start)
  await click('drift');await test('!drift');await shot('roam')

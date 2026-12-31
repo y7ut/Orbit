@@ -1,7 +1,7 @@
 // Only the worker writes building. The UI owns every published tile until
 // art_poll swaps one out, so blitting never waits for a resize or a disk read.
 #define SQUARE 134
-#define SQUARE_COUNT 48
+#define SQUARE_COUNT 96
 typedef struct {
   char path[48];
   unsigned used;
@@ -36,9 +36,18 @@ static void publish_square(void) {
   finished_square = out;
 }
 static Square *square_for(int id) {
+  // Hints are never authoritative: the slot can be reused after a trim,
+  // index change or collision. Always verify its path and live stamp.
+  static unsigned hint[256];
+  unsigned *slot = &hint[id % 256];
+  Square *candidate = squares[*slot];
   const char *path = lib.albums[id].art;
+  if (candidate->used && !strcmp(path,candidate->path)) return candidate;
   for (int i=0; i<SQUARE_COUNT; i++)
-    if (squares[i]->used && !strcmp(path,squares[i]->path)) return squares[i];
+    if (squares[i]->used && !strcmp(path,squares[i]->path)) {
+      *slot = i;
+      return squares[i];
+    }
   return NULL;
 }
 

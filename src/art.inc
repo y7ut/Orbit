@@ -434,6 +434,20 @@ static void request_art(int id) { request_image(id,0); }
 void prime_square(int id) {
   if (!square_for(id)) request_image(id,1);
 }
+// Only fill a whole library when it fits. Submit one spare request at a
+// time and let the next frame replace it if the user starts moving.
+void warm_squares(void) {
+  static int cursor;
+  if (nwanted || lib.count > SQUARE_COUNT) return;
+  for (int i=0; i<lib.count; i++) {
+    if (cursor >= lib.count) cursor = 0;
+    if (!square_for(cursor)) {
+      request_image(cursor,1);
+      return;
+    }
+    cursor++;
+  }
+}
 static Image *art(int id) {
   for (int i = 0; i < 2; i++)
     if (pool[i]->age && !strcmp(pool[i]->path,lib.albums[id].art)) {

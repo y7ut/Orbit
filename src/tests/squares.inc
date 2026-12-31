@@ -32,6 +32,19 @@ static void check_squares(void) {
   assert(!square_for(1));
   invalidate_art();
   assert(!square_for(2));
+  // No worker in this fixture: inspect the bounded request queue directly.
+  running=1;
+  warm_squares();
+  assert(!njobs); // One more album than the cache can hold.
+  lib.count=SQUARE_COUNT;
+  prime_square(5);
+  warm_squares();
+  assert(njobs==1 && wanted[0]==5);
+  art_frame(0,0);
+  warm_squares();
+  assert(njobs==1 && wanted[0]==0 && jobs[0].square);
+  invalidate_art();
+  running=0;
   lib=saved;
   puts("PASS grid 512/218/134 pixels bit-exact, bounded replacement, changed image and clear");
 }

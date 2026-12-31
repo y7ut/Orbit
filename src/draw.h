@@ -32,6 +32,7 @@ void reset_text(void);
 void focus_label(int, int, int, int, int, int, const char *, int, int, int);
 int lyric_layout(const char *text, int offsets[5], int *size);
 void orbit_meter(float turns, int opacity);
+void warm_squares(void);
 void prime_square(int);
 int mosaic(int album, int x, int y);
 void shade_wall(void);

@@ -1,7 +1,7 @@
 // A staggered periodic grid. The same world coordinates drive drawing and hit
 // testing.
 typedef struct {
-  int enabled, drift, pace, shade, count, *order;
+  int enabled, drift, pace, shade, count, stride, *order;
   unsigned seed;
   float x, y, vx, vy, travel_x, travel_y;
   int handle, braking, hit, missing, visible, cx, cy, selected, returning;
@@ -18,9 +18,35 @@ static int reserve_grid(int n) {
 static int roaming(void) {
   return field.enabled && shelf == ALL_ALBUMS && lib.count;
 }
+// Compare squared distances in half-cell units. Odd row gaps can start
+// on either parity, so use the closer of the two horizontal offsets.
+// Opposite strides mirror each other. Bound startup work for very large
+// libraries by sampling at most 8192 strides and 256 row gaps.
+static int grid_stride(int n) {
+  int best = 0, choice = 0;
+  int step = n ? (n-1) / 16384 + 1 : 1;
+  for (int s = 1; s <= n / 2; s += step) {
+    int score = n < 257 ? 4*n*n : 4*257*257;
+    int x = 0;
+    for (int y = 1; 4*y*y < score && score > best; y++) {
+      x = x >= n-s ? x-(n-s) : x+s;
+      int col = x < n-x ? x : n-x;
+      if (col > 257) continue;
+      int dx = 2*col - (y & 1);
+      int d = dx*dx + 4*y*y;
+      if (d < score) score = d;
+    }
+    if (score > best) {
+      best = score;
+      choice = s;
+    }
+  }
+  return choice;
+}
 static void shuffle_grid(unsigned seed) {
   field.seed = seed ? seed : 1;
   unsigned s = field.seed;
+  if (field.count != lib.count) field.stride = grid_stride(lib.count);
   field.count = lib.count;
   field.selected = -1;
   field.returning = 0;
@@ -72,8 +98,10 @@ static void move_grid(float dx, float dy) {
   field.y = remainderf(field.y + dy, 2 * period);
 }
 static int grid_id(int row, int col) {
-  int stride = lib.count < 6 ? 2 : 4;
-  return field.order[wrap(col + stride * row, lib.count)];
+  int n = field.count;
+  if (n <= 32767) return field.order[wrap(col + field.stride * row, n)];
+  long long i = (col + (long long)field.stride * row) % n;
+  return field.order[i < 0 ? i+n : i];
 }
 static int grid_at(int x, int y, int nearest_tile) {
   int row = nearest((y - 180 - field.y) / 139.f);
@@ -132,13 +160,23 @@ static void draw_grid(void) {
   }
   float distance=hypotf(dx,dy);
   if (distance > .001f) {
-    // Always enqueue the visible set first. At speed, cover two successive
-    // leading edges. Slow drift needs only its next row and column.
+    // Always enqueue the visible set before predicting the next viewport.
     float lead=fminf(139.f,fmaxf(75.f,distance*4.f))/distance;
     grid_view(field.x+dx*lead,field.y+dy*lead,1);
+    // Keep the nearest requests first. With a cold cache, three to four
+    // covers can enter together, so allow several frames of read-ahead.
     if (distance>8)
-      grid_view(field.x+dx*lead*2,field.y+dy*lead*2,1);
+      for (int i=2; i<=5; i++)
+        grid_view(field.x+dx*lead*i,field.y+dy*lead*i,1);
   }
+  if (distance < 3 && !field.missing) {
+    // After the visible set and motion lead, prepare for a change of direction.
+    grid_view(field.x+278,field.y,1);
+    grid_view(field.x-278,field.y,1);
+    grid_view(field.x,field.y+278,1);
+    grid_view(field.x,field.y-278,1);
+  }
+  if (!field.missing) warm_squares();
   if (field.shade)
     shade_wall();
   ink = 0xfffdf9;

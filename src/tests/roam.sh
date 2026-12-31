@@ -34,13 +34,30 @@ static void prime_square(int id) {
   primed=1;
   ahead[id]=1;
 }
+#define warm_squares() ((void)0)
 #include "roam.inc"
 static int mosaic(int a,int x,int y){
  assert(!primed && a>=0&&a<lib.count);
  assert(grid_at(x,y,0)==a);
  return 1;
 }
+// Independent check using both row parities and signed column offsets.
+static double separation(int n,int s){
+ double best=n*n;
+ for(int r=1;r*r<best;r++)for(int parity=0;parity<2;parity++){
+   double x=remainder(r*s+.5*((r+parity)%2-parity),n);
+   best=fmin(best,r*r+x*x);
+ }
+ return best;
+}
 int main(void){
+ for(int n=1;n<=512;n++){
+   double best=separation(n,grid_stride(n));
+   for(int s=0;s<n;s++)assert(separation(n,s)<=best);
+ }
+ assert(separation(73,4)==13.25&&separation(73,32)==69.25);
+ puts("PASS optimal staggered separation 1..512, 73 albums 13.25 -> 69.25 squared");
+ assert(grid_stride(73)==32);
  assert(reserve_grid(57)); lib.count=57;
  FILE *f=fopen("theme.v1","w");assert(f);
  fputs("1 1 1 0 777\n",f);fclose(f);load_theme();
@@ -81,9 +98,9 @@ int main(void){
    assert(ahead[grid_at(180-dir*205,180-dir*140,1)]);
    primed=0;
    draw_grid();
-   assert(!primed);
+   assert(primed && ahead[grid_at(180+278,180,1)]);
  }
- field.drift=1;
+ primed=0;field.drift=1;
  draw_grid();
  assert(primed && ahead[grid_at(260,212,1)]);
  puts("PASS visible priority, diagonal prediction, reversal, rest and drift");
