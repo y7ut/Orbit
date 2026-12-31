@@ -1,0 +1,59 @@
+name: Release Orbit
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check tag and embedded versions
+        run: |
+          python3 docs/check-version.py
+          test "$GITHUB_REF_NAME" = "v$(cat VERSION)"
+      - uses: actions/checkout@v4
+        with:
+          repository: GoldMinerFangFish/snowsky_disc_third_party_application
+          ref: 6289c1dde513f51773eb4c9e9f6382515e772755
+          path: sdk
+          persist-credentials: false
+      - name: Cross-compile, check icon and package
+        run: |
+          export SDK="$PWD/sdk" HOST_LIBS="$RUNNER_TEMP/host-libs"
+          sudo apt-get update
+          bash .github/prepare-libs.sh
+          sh src/build.sh
+          sh src/package.sh
+          cd releases
+          zip="Orbit-beta${GITHUB_REF_NAME#v}.zip"
+          sha256sum "$zip" > "$zip.sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: orbit
+          path: releases/Orbit-beta*.zip*
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: orbit
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          zip="Orbit-beta${GITHUB_REF_NAME#v}.zip"
+          sha256sum -c "$zip.sha256"
+          gh release create "$GITHUB_REF_NAME" "$zip" "$zip.sha256" \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes \
+            --title "Orbit Beta ${GITHUB_REF_NAME#v}"
