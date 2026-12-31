@@ -19,9 +19,17 @@ const fs = require('node:fs')
       assert.equal(await page.locator('#download').getAttribute('href'),
         width === 1366 ? releases + '/download/v1.2.3/' + asset.name : releases)
       await page.screenshot({path:'output/home-' + width + '.png',fullPage:true})
-      assert.equal(await page.locator('img').count(), 8)
+      assert.equal(await page.locator('#install .device').count(), 1)
+      const screens = page.locator('.screens img')
+      assert.deepEqual(await screens.evaluateAll(items => items.map(img => img.getAttribute('src'))),
+        ['cover.png', 'lyrics.png', 'roam.png'])
+      const [player, lyrics, roam] = await screens.evaluateAll(items => items.map(img => img.getBoundingClientRect().toJSON()))
+      assert(player.width < roam.width && lyrics.width < roam.width)
+      assert(player.right > roam.left && lyrics.left < roam.right)
+      assert(player.x + player.width/2 < roam.left && lyrics.x + lyrics.width/2 > roam.right)
       const screenshots = await page.locator('img').evaluateAll(images => images.map(img => img.src))
-      for (const url of screenshots) {
+      assert.equal(new Set(screenshots).size, 8)
+      for (const url of new Set(screenshots)) {
         const png = fs.readFileSync(new URL(url))
         assert.equal(png.readUInt32BE(16), 360)
         assert.equal(png.readUInt32BE(20), 360)
