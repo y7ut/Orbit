@@ -13,11 +13,16 @@ const fs = require('node:fs')
       page.on('pageerror', error => errors.push(error.message))
       const asset = {name:'Orbit-beta1.2.3.zip', state:'uploaded'}
       await page.route(/^https?:/, route => width === 320 ? route.abort() :
+        width === 390 ? route.fulfill({status:403}) :
+        width === 768 ? route.fulfill({json:{tag_name:'v0.7.9', assets:[{name:'Orbit-beta0.7.9.zip',state:'uploaded'}]}}) :
         route.fulfill({json:{tag_name:'v1.2.3', assets:width === 1366 ? [asset] : []}}))
       await page.goto(pathToFileURL('site/index.html').href, {waitUntil:'networkidle'})
       const releases = 'https://github.com/y7ut/Orbit/releases'
       assert.equal(await page.locator('#download').getAttribute('href'),
-        width === 1366 ? releases + '/download/v1.2.3/' + asset.name : releases)
+        width === 1366 ? releases + '/download/v1.2.3/' + asset.name :
+          releases + '/download/v0.7.10/Orbit-beta0.7.10.zip')
+      assert.equal(await page.locator('#download b').innerText(),
+        width === 1366 ? '下载 Orbit v1.2.3' : '下载 Orbit v0.7.10')
       await page.screenshot({path:'output/home-' + width + '.png',fullPage:true})
       assert.equal(await page.locator('#install .device').count(), 1)
       assert.equal(await page.locator('.hero img, .hero figure').count(), 0)

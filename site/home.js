@@ -6,13 +6,18 @@ async function latest() {
   const zip = 'Orbit-beta' + tag.slice(1) + '.zip'
   if (!assets.some(asset => asset.name === zip && asset.state === 'uploaded')) return
   const download = document.querySelector('#download')
+  // Never replace a verified download with a stale cached release.
+  const baseline = download.dataset.version.split('.').map(Number)
+  const candidate = tag.slice(1).split('.').map(Number)
+  const diff = candidate.findIndex((n, i) => n !== baseline[i])
+  if (diff >= 0 && candidate[diff] < baseline[diff]) return
   const notes = document.querySelector('#notes')
   download.href = notes.href + '/download/' + tag + '/' + zip
   download.querySelector('b').textContent = '下载 Orbit ' + tag
   notes.href += '/tag/' + tag
   notes.textContent = '版本说明与 SHA-256 ↗'
 }
-latest().catch(() => {}) // Offline or rate-limited: keep the static Releases links.
+latest().catch(() => {}) // Offline or rate-limited: keep the verified download and release list.
 
 const form = document.querySelector('#playlist-form')
 const input = document.querySelector('#playlist-name')
