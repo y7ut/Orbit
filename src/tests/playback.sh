@@ -36,6 +36,7 @@ static void begin(int a,int i,int reset){
  queue=a;song=i;if(reset)reset_shuffle();
 }
 #include "playback.inc"
+#define prime_custom(c) 0
 C
 sed -n '1,/^static void mix_list(/{ /^static void mix_list(/!p; }; /^static void edit_mix(int id, int remove_row);/,/^static void row_hold(/{ /^static void row_hold(/!p; }' mixqueue.inc
 cat <<'C'

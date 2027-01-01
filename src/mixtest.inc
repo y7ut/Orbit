@@ -13,6 +13,40 @@ static void mix_swipe(int x, int y, int u, int v) {
 // UI writes go to Playlists beside the test binary, never the card root.
 static int mix_regression(int hardware) {
   CHECK(silent && lib.count >= 8 && length(0) >= 2)
+  if (!hardware && !access(".entry-check", F_OK)) {
+    CHECK(mixes.count > 0 && mixes.items[0].cover.key[0])
+    now = 1500;
+    for (int pass = 0; pass < 2; pass++) {
+      page = MENU;
+      menu_scroll = 0;
+      render();
+      int start = clock_ms(), frames = 0, first = -1;
+      swipe(180, 238, 180, 238);
+      CHECK(job.op == MIX_WALL)
+      for (int k = 0; k < 350; k++) {
+        now += 16;
+        art_poll();
+        finish_work(0);
+        render();
+        if (page == WALL) {
+          CHECK(shelf == PLAYLISTS)
+          int ready = prime_custom(&mixes.items[0].cover) == 1;
+          if (!frames++) {
+            first = ready;
+            raw_frame(pass ? "warm-first" : "cold-first");
+          }
+          if (ready) break;
+        }
+        usleep(16000);
+      }
+      CHECK(frames && prime_custom(&mixes.items[0].cover) == 1)
+      raw_frame(pass ? "warm-ready" : "cold-ready");
+      fprintf(stderr, "ENTRY pass=%d first=%d frames=%d ms=%d\n",
+              pass, first, frames, clock_ms()-start);
+      CHECK(first && frames == 1)
+    }
+    return 0;
+  }
   if (!hardware && !access(".custom-check", F_OK)) {
     int i = mix_find("空房间.m3u8");
     CHECK(i >= 0)
@@ -25,10 +59,10 @@ static int mix_regression(int hardware) {
       now += 35;
       art_poll();
       render();
-      if (prime_custom(&m->cover)) break;
+      if (prime_custom(&m->cover) == 1) break;
       usleep(20000);
     }
-    CHECK(prime_custom(&m->cover))
+    CHECK(prime_custom(&m->cover) == 1)
     for (int k = 0; k < 18; k++) { now += 40; render(); }
     save_frame("custom");
     Color bg = paper;

@@ -8,7 +8,7 @@ static struct {
   atomic_int done;
   Mixes result;
   int a, t, id, row, ok, cancelled;
-  unsigned revision;
+  unsigned revision, started;
 } job;
 static void *mix_worker(void *unused) {
   (void)unused;
@@ -38,6 +38,7 @@ static int start_work(enum MixOperation op, int a, int t, int id, int row) {
   job.id = id;
   job.row = row;
   job.revision = mix_revision;
+  job.started = now;
   job.cancelled = 0;
   job.op = op;
   atomic_store(&job.done, 0);
@@ -51,9 +52,20 @@ static int start_work(enum MixOperation op, int a, int t, int id, int row) {
 }
 static void choose_loaded(int a, int t);
 static void edited_mix(int id, int remove_row);
+static int prime_entry(const Mixes *s) {
+  int pending = 0;
+  for (int i = 0; i < s->count && i < 3; i++)
+    pending |= prime_custom(&s->items[i == 2 ? s->count-1 : i].cover) < 0;
+  return pending;
+}
 static void finish_work(int shutdown) {
   if (!job.op || (!shutdown && (!atomic_load(&job.done) || d.down)))
     return;
+  // Keep the menu interactive until the first visible custom covers
+  // settle. A new gesture cancels the transition, slow media never blocks it.
+  if (!shutdown && job.op == MIX_WALL && !job.cancelled && job.ok &&
+      job.revision == mix_revision && (unsigned)now - job.started < 650 &&
+      prime_entry(&job.result)) return;
   pthread_join(job.thread, NULL);
   enum MixOperation op = job.op;
   job.op = MIX_IDLE;

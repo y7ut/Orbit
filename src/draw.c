@@ -388,19 +388,24 @@ int lyric_layout(const char *text, int offsets[5], int *size) {
 
 int custom_sleeve(const MixCover *c, int x, int y, int size, float angle,
                   int alpha, int center) {
-  Preview *p = custom_preview(c);
-  if (!p) return 0;
+  int pending;
+  Preview *p = custom_preview(c, &pending);
+  if (!p) return pending;
   draw_cover(-1, x, y, size, angle, alpha, 16, center, NULL, 0, p);
   return 1;
 }
-int prime_custom(const MixCover *c) { return custom_preview(c) != NULL; }
+int prime_custom(const MixCover *c) {
+  int pending;
+  return custom_preview(c, &pending) ? 1 : -pending;
+}
 void custom_background(const MixCover *c, int id, const MixCover *neighbor,
                        int other, float offset) {
-  Preview *p = custom_preview(c);
-  Color base = p ? p->bg : swatch(id, paper);
+  int pending;
+  Preview *p = custom_preview(c, &pending);
+  Color base = p ? p->bg : pending ? paper : swatch(id, paper);
   if (neighbor && offset != 0) {
-    Preview *q = custom_preview(neighbor);
-    base = mix_lab(base, q ? q->bg : swatch(other, base), fabsf(offset));
+    Preview *q = custom_preview(neighbor, &pending);
+    if (!pending) base = mix_lab(base, q ? q->bg : swatch(other, base), fabsf(offset));
   }
   fill_theme(base);
 }

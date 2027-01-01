@@ -6,6 +6,10 @@ static void sign_button(int x, int y, int size, int plus) {
     pill(x, y, 2, 16, 0, ink, 220);
 }
 static void menu_draw(int a) {
+  if (job.op == MIX_WALL && atomic_load(&job.done) && !job.cancelled)
+    prime_entry(&job.result);
+  else if (!job.op)
+    prime_entry(&mixes);
   background(roaming() ? grid_at(180, 180, 1) : a);
   int top = 89 - menu_scroll;
   if (top >= 72) {

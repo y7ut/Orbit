@@ -26,7 +26,15 @@ int main(void) {
   strcpy(key, m->cover.key);
   assert(mix_edit(m, dir, -1, 0, -1) && m->count == 2 && m->valid == 2);
   assert(!strcmp(m->cover.key, key));
-  assert(mixes_load(&s, dir) && strcmp(s.items->cover.key, key));
+  assert(mixes_load(&s, dir) && !strcmp(s.items->cover.key, key));
+  for (int i = 0; i < 2; i++) {
+    img = fopen("Playlists/我的收藏.JpG", "wb");
+    assert(img && fputc(i, img) == i && !fclose(img));
+    struct utimbuf fixed = {1600000000,1600000000};
+    assert(!utime("Playlists/我的收藏.JpG", &fixed));
+    assert(mixes_load(&s, dir) && strcmp(s.items->cover.key, key));
+    strcpy(key, s.items->cover.key);
+  }
   assert(!unlink("Playlists/我的收藏.JpG") && mixes_load(&s, dir));
   m = s.items;
   assert(!m->cover.key[0]);

@@ -201,8 +201,37 @@ static int resolve_mix(const MixIndex *idx, Mix *m, const Mixes *cache) {
   }
   return parse(idx, m);
 }
-// Refresh sidecars independently of the M3U8 content cache. Unique keys
-// also handle same-size overwrites on cards with coarse timestamps.
+// Fingerprint the entry viewport on the playlist worker. Bound the total
+// read, keeping larger collections lazy. Beyond the budget retain the
+// per-load key so same-size edits on coarse-timestamp cards still refresh.
+static void cover_identity(MixCover *c, const char *dir, size_t *budget) {
+  if (!c->key[0] || !*budget) return;
+  uint64_t h = 1469598103934665603ULL;
+  unsigned char buf[16384];
+  for (int k = 0; k < 3; k++) {
+    if (!c->ext[k][0]) continue;
+    char path[1024];
+    snprintf(path, sizeof path, "%s/%s%s", dir, c->stem, c->ext[k]);
+    struct stat st;
+    if (lstat(path, &st) || !S_ISREG(st.st_mode) || st.st_size < 0 ||
+        (uint64_t)st.st_size > *budget) return;
+    FILE *f = fopen(path, "rb");
+    if (!f) return;
+    size_t left = st.st_size;
+    *budget -= left;
+    h = (h ^ left ^ ((uint64_t)k << 40)) * 1099511628211ULL;
+    while (left) {
+      size_t n = left < sizeof buf ? left : sizeof buf;
+      if (fread(buf, 1, n, f) != n) break;
+      for (size_t i = 0; i < n; i++) h = (h ^ buf[i]) * 1099511628211ULL;
+      left -= n;
+    }
+    int ok = !left && fgetc(f) == EOF && !ferror(f);
+    fclose(f);
+    if (!ok) return;
+  }
+  snprintf(c->key, sizeof c->key, "image-%016llx", (unsigned long long)h);
+}
 static void find_covers(Mixes *s, DIR *d) {
   static atomic_uint serial;
   for (int i = 0; i < s->count; i++)
@@ -274,6 +303,9 @@ static int load_for(MixIndex *idx, const Library *catalog, Mixes *dest, const ch
   closedir(d);
   if (s.count > 1)
     qsort(s.items, s.count, sizeof(Mix), cmp);
+  size_t budget = 4u * 1024 * 1024;
+  for (int i = 0; i < s.count && i < 3; i++)
+    cover_identity(&s.items[i == 2 ? s.count-1 : i].cover, dir, &budget);
   mixes_free(dest);
   *dest = s;
   return ok;

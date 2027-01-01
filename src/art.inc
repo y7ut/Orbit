@@ -450,14 +450,17 @@ static void enqueue_image(int id, int square, const MixCover *custom) {
   pthread_mutex_unlock(&lock);
 }
 static void request_image(int id, int square) { enqueue_image(id, square, NULL); }
-static Preview *custom_preview(const MixCover *c) {
-  if (!c->key[0]) return NULL;
+// Only missing or rejected images may fall back to album artwork.
+static Preview *custom_preview(const MixCover *c, int *pending) {
+  *pending = 0;
+  if (!c->key[0] || !running) return NULL;
   for (int i = 0; i < PREVIEW_COUNT; i++)
     if (!strcmp(previews[i]->path, c->key)) {
       preview_age[i] = ++preview_tick;
       return previews[i]->failed ? NULL : previews[i];
     }
   enqueue_image(-1, 0, c);
+  *pending = 1;
   return NULL;
 }
 static void request_art(int id) { request_image(id,0); }
