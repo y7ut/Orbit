@@ -74,8 +74,10 @@ static void mix_list(int id) {
   back = page;
   page = LIST;
   action = -1;
-  scroll = clip_mix_scroll(
-      id == mix_queue && !detached ? mix_pos * 54 - 108 : -27, list_count());
+  Mix *m = &mixes.items[id];
+  int offset = id == mix_queue && !detached ? mix_pos * 54 - 108 : -27;
+  if (back == WALL && m->visited) offset = m->saved_scroll;
+  scroll = clip_mix_scroll(offset, list_count());
 }
 static void start_mix(int id, int row) {
   Mix *m = &mixes.items[id];
@@ -156,7 +158,9 @@ static void edited_mix(int id, int remove_row) {
       action = -1;
       scroll = clip_mix_scroll(scroll, m->count);
     }
-  } else
+  } else if (target_t < 0)
+    snprintf(msg, sizeof msg, "已添加 %d 首至「%s」", length(target_a), m->name);
+  else
     snprintf(msg, sizeof msg, "已添加至「%s」", m->name);
   notify(msg);
 }

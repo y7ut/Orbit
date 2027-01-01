@@ -86,6 +86,46 @@ static int compare(const void *aa, const void *bb) {
 static const char *const art_names[] = {"cover.jpg",  "folder.jpg", "cover.png",
                          "front.jpg",  "Cover.png",  "Cover.jpg",
                          "cover.jpeg", "folder.png", NULL};
+int mix_artwork(const MixCover *cover, uint32_t *out, const char *dir) {
+  for (int k = 0; k < 3; k++) {
+    if (!cover->ext[k][0]) continue;
+    char path[512];
+    snprintf(path, sizeof path, "%s/%s%s", dir, cover->stem, cover->ext[k]);
+    struct stat st;
+    if (lstat(path, &st) || !S_ISREG(st.st_mode) || st.st_size <= 0 ||
+        st.st_size > 16 * 1024 * 1024) continue;
+    FILE *f = fopen(path, "rb");
+    if (!f) continue;
+    int w, h, channels, ok = 0;
+    if (stbi_info_from_file(f, &w, &h, &channels) && w <= 4096 && h <= 4096) {
+      rewind(f);
+      if ((long long)w*h <= 5000000) {
+        unsigned char *rgb = stbi_load_from_file(f, &w, &h, &channels, 3);
+        if (rgb) {
+          resize_rgb(out, rgb, w, h);
+          free(rgb);
+          ok = 1;
+        }
+      } else if (k == 2) {
+        ok = big_png(f, w, h, out);
+      } else if (st.st_size <= 5 * 1024 * 1024) {
+        unsigned char *data = malloc(st.st_size);
+        if (data && fread(data, 1, st.st_size, f) == (size_t)st.st_size) {
+          unsigned char *rgb = scaled_jpeg(data, st.st_size, &w, &h);
+          if (rgb) {
+            resize_rgb(out, rgb, w, h);
+            free(rgb);
+            ok = 1;
+          }
+        }
+        free(data);
+      }
+    }
+    fclose(f);
+    if (ok) return 1;
+  }
+  return 0;
+}
 int artwork(Track *t, uint32_t *out) {
   char *bytes = NULL;
   int w, h, c;

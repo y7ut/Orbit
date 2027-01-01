@@ -6,6 +6,9 @@ int init_font(void);
 void label(int x, int y, int width, int size, int align, int alpha,
            const char *fmt, ...);
 extern Color ink, paper;
+int custom_sleeve(const MixCover *, int, int, int, float, int, int);
+int prime_custom(const MixCover *);
+void custom_background(const MixCover *, int, const MixCover *, int, float);
 void background(int album);
 void queue_icon(int x, int y);
 void chevron(int x, int y, int alpha);

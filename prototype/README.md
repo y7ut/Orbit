@@ -2,6 +2,10 @@
 
 [完整原型](prototype.html) · [歌曲信息页](song-preview.html) · [播放列表交互预览](playlists-preview.html) · [漫游](prototype.html#roam) · [歌词演示](prototype.html#lyrics) · [开发指南](../Agent.md)
 
+## [0.7.10 歌单封面](prototype.html#playlists)
+
+「深夜驾驶」用本地示例图模拟同名封面和配色。长歌单滚动后返回封面墙，再点入可恢复位置，模拟重开后清除。原型不读取 TF 卡，图片格式、优先级和坏图回退由原生端验证。
+
 ## [0.7.5 拼接封面与快滑预览](covers.html)
 
 默认展示 12 张模拟歌单。横滑翻页，点「往返快滑」自动折返，途中轻触圆屏可刹停。停稳后点封面进入列表，点「看艺术家」可在艺术家墙试同样的动作。

@@ -39,6 +39,7 @@ const fs = require('node:fs')
       const input = page.locator('#playlist-name')
       assert.equal(await input.getAttribute('placeholder'), '空房间')
       assert.equal(await input.inputValue(), '')
+      assert.match(await page.locator('#create .playlist-tip').innerText(), /空房间.jpg.*空房间.m3u8/)
       assert.match(await page.locator('#create .playlist-tip').innerText(), /Claude Code.*ChatGPT.*豆包/)
       const submit = page.locator('#playlist-form button')
       const downloads = []

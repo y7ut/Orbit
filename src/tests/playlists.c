@@ -17,7 +17,19 @@ int main(void) {
   assert(mixes_load(&s, dir) && s.count == 1);
   Mix *m = s.items;
   assert(!strcmp(m->name, "我的收藏") && !m->count);
+  FILE *img = fopen("Playlists/我的收藏.JpG", "wb");
+  assert(img && !fclose(img));
+  assert(mixes_load(&s, dir));
+  m = s.items;
+  assert(m->cover.key[0] && !strcmp(m->cover.ext[0], ".JpG"));
+  char key[48];
+  strcpy(key, m->cover.key);
   assert(mix_edit(m, dir, -1, 0, -1) && m->count == 2 && m->valid == 2);
+  assert(!strcmp(m->cover.key, key));
+  assert(mixes_load(&s, dir) && strcmp(s.items->cover.key, key));
+  assert(!unlink("Playlists/我的收藏.JpG") && mixes_load(&s, dir));
+  m = s.items;
+  assert(!m->cover.key[0]);
   assert(mix_edit(m, dir, -1, 0, 1) && m->count == 3 && m->tiles == 1);
   assert(mix_edit(m, dir, 1, 0, 0) && m->count == 2 && m->rows[1].t == 1);
   put("\xef\xbb\xbf#EXTM3U\r\n#EXTINF:5,song\r\n#keep\r\n..\\Music\\夜.mp3\r\n."

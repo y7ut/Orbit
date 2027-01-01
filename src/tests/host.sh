@@ -5,6 +5,7 @@ root=$PWD
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 cp local.c "$tmp/local.c"
+cp icon.png "$tmp/cover.PnG"
 sed -n '/^static inline Color blend/,/^}/p' draw.c >"$tmp/blend.inc"
 sed 's@/usr/data/fiio/db/song.db@fixture.db@g' stock.inc >"$tmp/stock.inc"
 sed "s@sandbox/card@$tmp/sandbox/card@g" tests/host.c >"$tmp/host.c"

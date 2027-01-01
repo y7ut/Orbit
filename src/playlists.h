@@ -5,6 +5,8 @@ typedef struct {
   size_t start, end, info, info_end;
 } MixRow;
 typedef struct {
+  MixCover cover;
+  int saved_scroll, visited;
   char file[256], name[256];
   atomic_int *refs;
   unsigned generation;

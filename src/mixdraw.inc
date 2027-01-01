@@ -36,7 +36,12 @@ static void menu_draw(int a) {
 }
 static void list_draw(void) {
   Mix *m = mix_view < 0 ? NULL : &mixes.items[mix_view];
-  background(m ? (m->tiles ? m->art[0] : -1) : view);
+  if (m) custom_background(&m->cover, m->tiles ? m->art[0] : -1, NULL, -1, 0);
+  else background(view);
+  if (m && back == WALL) {
+    m->visited = 1;
+    m->saved_scroll = scroll;
+  }
   int n = list_count(), focus = clamp((scroll + 135) / 54, 0, n - 1);
   for (int i = scroll < 0 ? 0 : scroll / 54; i < n; i++) {
     int y = 72 + i * 54 - scroll;

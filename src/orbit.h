@@ -71,6 +71,10 @@ void pause_audio(int value);
 void stop_audio(void);
 extern int silent;
 int run(int test);
+typedef struct {
+  char key[48], stem[256], ext[3][6];
+} MixCover;
+int mix_artwork(const MixCover *, uint32_t *, const char *);
 int artwork(Track *, uint32_t *);
 void warm_audio(int);
 void idle_audio(void);

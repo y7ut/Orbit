@@ -671,6 +671,7 @@ static void sleeve(int slot, int x, int y, int size, float angle, int alpha,
   int a = wall_album(slot);
   if (shelf == PLAYLISTS) {
     Mix *m = &mixes.items[wrap(slot, mixes.count)];
+    if (custom_sleeve(&m->cover, x, y, size, angle, alpha, center)) return;
     if (m->tiles)
       collage(m->art, m->tiles, x, y, size, angle, alpha, center);
     else {
@@ -690,7 +691,7 @@ static void prime_sleeve(int slot) {
   slot = wrap(slot, wall_count());
   if (shelf == PLAYLISTS) {
     Mix *m = mixes.items + slot;
-    prime_art(m->art,m->tiles);
+    if (!prime_custom(&m->cover)) prime_art(m->art,m->tiles);
   } else if (shelf == ARTISTS) {
     Artist *artist = people + slot;
     prime_art(albums + artist->first,artist->count);
@@ -714,7 +715,11 @@ static void draw_wall(int slot) {
     if (count > 1) prime_sleeve(center+direction);
     if (count > 2) prime_sleeve(center-direction);
   }
-  if (a < 0)
+  if (shelf == PLAYLISTS && count) {
+    int next = wrap(center + (position < center ? -1 : 1), count);
+    custom_background(&mixes.items[slot].cover, a, &mixes.items[next].cover,
+                      wall_album(next), position - center);
+  } else if (a < 0)
     background(-1);
   else
     wall_background(a, wall_album(center + (position < center ? -1 : 1)),

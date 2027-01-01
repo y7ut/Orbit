@@ -96,12 +96,15 @@ static inline Color sample_cover(const Color *pixels,int dim,int u,int v){
 }
 static void draw_cover(int album, int x, int y, int size, float angle,
                        int alpha, int radius, int wall, const int *tiles,
-                       int n) {
+                       int n, Preview *custom) {
   Panel *panel = tiles ? panel_find(tiles,n) : NULL;
   Preview *small[4] = {0};
   Color *pic = fallback.image.pixels;
   int side = MASTER;
-  if (panel) {
+  if (custom) {
+    pic = custom->pixels;
+    side = THUMB;
+  } else if (panel) {
     art_reads += n;
     art_hits += n;
     panel->age = ++panel_age;
@@ -337,10 +340,10 @@ void queue_icon(int x, int y) {
 }
 
 void cover(int a, int x, int y, int size, float r, int alpha, int radius) {
-  draw_cover(a, x, y, size, r, alpha, radius, 0, NULL, 0);
+  draw_cover(a, x, y, size, r, alpha, radius, 0, NULL, 0, NULL);
 }
 void wall_cover(int a, int x, int y, int size, float r, int alpha, int radius) {
-  draw_cover(a, x, y, size, r, alpha, radius, 1, NULL, 0);
+  draw_cover(a, x, y, size, r, alpha, radius, 1, NULL, 0, NULL);
 }
 
 // Byte boundaries are computed once per synchronized line. Match label's
@@ -383,10 +386,28 @@ int lyric_layout(const char *text, int offsets[5], int *size) {
   return 4;
 }
 
+int custom_sleeve(const MixCover *c, int x, int y, int size, float angle,
+                  int alpha, int center) {
+  Preview *p = custom_preview(c);
+  if (!p) return 0;
+  draw_cover(-1, x, y, size, angle, alpha, 16, center, NULL, 0, p);
+  return 1;
+}
+int prime_custom(const MixCover *c) { return custom_preview(c) != NULL; }
+void custom_background(const MixCover *c, int id, const MixCover *neighbor,
+                       int other, float offset) {
+  Preview *p = custom_preview(c);
+  Color base = p ? p->bg : swatch(id, paper);
+  if (neighbor && offset != 0) {
+    Preview *q = custom_preview(neighbor);
+    base = mix_lab(base, q ? q->bg : swatch(other, base), fabsf(offset));
+  }
+  fill_theme(base);
+}
 void collage(const int *ids, int n, int x, int y, int size, float angle,
              int alpha, int center) {
   draw_cover(ids[0], x, y, size, angle, alpha, 16, center, n > 1 ? ids : NULL,
-             n > 4 ? 4 : n);
+             n > 4 ? 4 : n, NULL);
 }
 
 // Mirror one antialiased octant. Only visit pixels near the 171 px track.

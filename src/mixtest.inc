@@ -13,6 +13,31 @@ static void mix_swipe(int x, int y, int u, int v) {
 // UI writes go to Playlists beside the test binary, never the card root.
 static int mix_regression(int hardware) {
   CHECK(silent && lib.count >= 8 && length(0) >= 2)
+  if (!hardware && !access(".custom-check", F_OK)) {
+    int i = mix_find("空房间.m3u8");
+    CHECK(i >= 0)
+    browse(PLAYLISTS, 0);
+    page = WALL;
+    position = wall = i;
+    Mix *m = &mixes.items[i];
+    CHECK(m->cover.key[0])
+    for (int k = 0; k < 300; k++) {
+      now += 35;
+      art_poll();
+      render();
+      if (prime_custom(&m->cover)) break;
+      usleep(20000);
+    }
+    CHECK(prime_custom(&m->cover))
+    for (int k = 0; k < 18; k++) { now += 40; render(); }
+    save_frame("custom");
+    Color bg = paper;
+    mix_list(i);
+    save_frame("custom-list");
+    CHECK(paper == bg)
+    fprintf(stderr, "Custom cover and list theme PASS %06x valid=%d\n", bg, m->valid);
+    return 0;
+  }
   if (!hardware && !access(".reopen-check", F_OK)) {
     restore_session();
     CHECK(shelf == PLAYLISTS && wall == 1 && queue == -1 && mix_queue == -1)
@@ -280,6 +305,15 @@ static int mix_regression(int hardware) {
   CHECK(action < 0 && page == LIST)
   mix_swipe(110, 153, 220, 153);
   CHECK(page == WALL)
+  int remembered = scroll;
+  page = LIST;
+  render();
+  page = WALL;
+  CHECK(reload_mixes())
+  mix_list(1);
+  CHECK(remembered > 0 && scroll == remembered)
+  page = WALL;
+  fprintf(stderr, "Playlist session scroll PASS\n");
   save_frame("restore");
   // Check cancellation on new input and reuse on the next request.
   MixRow *keep = mixes.items[0].rows;

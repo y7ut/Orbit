@@ -188,6 +188,10 @@ static int playlist_name(const char *name) {
 static int resolve_mix(const MixIndex *idx, Mix *m, const Mixes *cache) {
   const Mix *old = cache->count ? bsearch(m, cache->items, cache->count,
                                          sizeof(Mix), cmp) : NULL;
+  if (old) {
+    m->visited = old->visited;
+    m->saved_scroll = old->saved_scroll;
+  }
   if (old && old->generation == idx->generation && m->bytes == old->bytes &&
       !memcmp(m->raw, old->raw, m->bytes)) {
     free(m->raw);
@@ -196,6 +200,34 @@ static int resolve_mix(const MixIndex *idx, Mix *m, const Mixes *cache) {
     return 1;
   }
   return parse(idx, m);
+}
+// Refresh sidecars independently of the M3U8 content cache. Unique keys
+// also handle same-size overwrites on cards with coarse timestamps.
+static void find_covers(Mixes *s, DIR *d) {
+  static atomic_uint serial;
+  for (int i = 0; i < s->count; i++)
+    s->items[i].cover = (MixCover){0};
+  rewinddir(d);
+  struct dirent *e;
+  while ((e = readdir(d))) {
+    const char *name = e->d_name, *dot = strrchr(name, '.');
+    if (!dot || !strncmp(name, "._", 2)) continue;
+    int k = !strcasecmp(dot, ".jpg") ? 0 : !strcasecmp(dot, ".jpeg") ? 1 :
+            !strcasecmp(dot, ".png") ? 2 : -1;
+    if (k < 0) continue;
+    size_t n = dot - name;
+    if (!n || n > 250) continue;
+    for (int i = 0; i < s->count; i++) {
+      Mix *m = s->items+i;
+      if (strncmp(name, m->name, n) || m->name[n]) continue;
+      MixCover *c = &m->cover;
+      if (!c->key[0]) {
+        snprintf(c->key, sizeof c->key, "mix-%u", atomic_fetch_add(&serial, 1));
+        strcpy(c->stem, m->name);
+      }
+      strcpy(c->ext[k], dot);
+    }
+  }
 }
 static int load_for(MixIndex *idx, const Library *catalog, Mixes *dest, const char *dir) {
   char path[1024];
@@ -238,6 +270,7 @@ static int load_for(MixIndex *idx, const Library *catalog, Mixes *dest, const ch
     s.items = next;
     s.items[s.count++] = m;
   }
+  find_covers(&s, d);
   closedir(d);
   if (s.count > 1)
     qsort(s.items, s.count, sizeof(Mix), cmp);
@@ -310,6 +343,9 @@ int mix_edit(Mix *m, const char *dir, int remove_row, int a, int t) {
   int ok = matches_disk(m, path);
   if (!ok || m->generation != active_index.generation)
     return 0;
+  out.cover = m->cover;
+  out.visited = m->visited;
+  out.saved_scroll = m->saved_scroll;
   strcpy(out.file, m->file);
   strcpy(out.name, m->name);
   size_t size = m->bytes;

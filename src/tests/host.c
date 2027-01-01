@@ -2,6 +2,7 @@
 #include "local.c"
 #include <assert.h>
 Library lib;
+int silent = 1;
 void *decoder;
 Color ink, paper, screen[360 * 360];
 #include "blend.inc"
@@ -35,6 +36,14 @@ static void update(int n, int hits) {
 }
 #include "tests/catalog.inc"
 int main(void) {
+  static Color cover[MASTER * MASTER], decoded[MASTER * MASTER];
+  MixCover sidecar = {.stem = "cover", .ext = {".jpg", ".JPEG", ".PnG"}};
+  fixture("cover.jpg");
+  assert(mix_artwork(&sidecar, cover, "."));
+  assert(!rename("cover.PnG", "cover.JPEG"));
+  assert(mix_artwork(&sidecar, decoded, ".") && !memcmp(cover, decoded, sizeof cover));
+  assert(!unlink("cover.JPEG") && !mix_artwork(&sidecar, decoded, "."));
+  puts("PASS playlist sidecar decode, corrupt preferred image and missing fallback");
   check_collage();
   check_squares();
   decoder = dlopen(NULL, RTLD_NOW);

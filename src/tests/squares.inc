@@ -39,10 +39,10 @@ static void check_squares(void) {
   lib.count=SQUARE_COUNT;
   prime_square(5);
   warm_squares();
-  assert(njobs==1 && wanted[0]==5);
+  assert(njobs==1 && !strcmp(wanted[0],records[5].art));
   art_frame(0,0);
   warm_squares();
-  assert(njobs==1 && wanted[0]==0 && jobs[0].square);
+  assert(njobs==1 && !strcmp(wanted[0],records[0].art) && jobs[0].square);
   invalidate_art();
   running=0;
   lib=saved;

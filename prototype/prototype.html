@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="data:,">
-<title>Orbit · Beta 0.7.9 · SNOWSKY DISC</title>
+<title>Orbit · Beta 0.7.10 · SNOWSKY DISC</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;color:#212221;background:radial-gradient(ellipse at 50% 40%,#fffefa,#efefeb 73%);font:14px -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;text-align:center;user-select:none;-webkit-user-select:none}
@@ -247,7 +247,6 @@ header div{flex-wrap:wrap;justify-content:center}
 #sheet small{color:inherit;font:15px system-ui;letter-spacing:0;opacity:.8}
 #choices{width:256px;height:172px;overflow:auto;scrollbar-width:none;touch-action:pan-y}
 #choices button{width:100%;display:flex;align-items:center;gap:12px;height:43px;border-top:1px solid var(--soft);font-size:17px;padding:0 12px}
-#choices i{width:10px;height:10px;border-radius:50%;box-shadow:0 0 0 1px #fff6}
 #choices span{margin-left:auto;font:13px Menlo;opacity:.8}
 #sheet>div:last-child{display:flex;gap:10px;margin-top:5px}
 #sheet>div:last-child button{border-radius:25px;padding:10px 24px;font-size:16px}
@@ -265,7 +264,7 @@ header div{flex-wrap:wrap;justify-content:center}
 body:has(#coverLab:not([hidden])) main{gap:16px;padding:16px 0}
 body:has(#coverLab:not([hidden])) #hint{margin-top:0}
 </style>
-<header><b><i></i>Orbit</b><small>BETA 0.7.9　 /　 SNOWSKY DISC</small><div><select id="rotation" aria-label="模拟系统屏幕方向"><option value="0">方向 0°</option><option value="90">90°</option><option value="180">180°</option><option value="270">270°</option></select><select id="network" aria-label="模拟歌词网络"><option value="off">模拟离线</option><option value="on">模拟在线</option><option value="none">无匹配结果</option></select><button id="volumeToggle" aria-controls="volumeHUD" aria-expanded="false">显示音量</button><button id="lock">熄屏</button><button id="scale">360 px</button><select id="scenario" aria-label="模拟歌单文件"><option value="many">多个歌单</option><option value="single">一个歌单</option><option value="none">没有歌单</option><option value="long">长歌单</option><option value="readonly">写入失败</option></select><button id="reopen">模拟重开</button><select id="size" aria-label="模拟本地专辑数量"></select></div></header>
+<header><b><i></i>Orbit</b><small>BETA 0.7.10　 /　 SNOWSKY DISC</small><div><select id="rotation" aria-label="模拟系统屏幕方向"><option value="0">方向 0°</option><option value="90">90°</option><option value="180">180°</option><option value="270">270°</option></select><select id="network" aria-label="模拟歌词网络"><option value="off">模拟离线</option><option value="on">模拟在线</option><option value="none">无匹配结果</option></select><button id="volumeToggle" aria-controls="volumeHUD" aria-expanded="false">显示音量</button><button id="lock">熄屏</button><button id="scale">360 px</button><select id="scenario" aria-label="模拟歌单文件"><option value="many">多个歌单</option><option value="single">一个歌单</option><option value="none">没有歌单</option><option value="long">长歌单</option><option value="readonly">写入失败</option></select><button id="reopen">模拟重开</button><select id="size" aria-label="模拟本地专辑数量"></select></div></header>
 <main>
 <nav></nav>
 <div id="case"><div id="rim"><section id="screen"><div id="view"></div><div id="volumeHUD" hidden>
@@ -283,7 +282,7 @@ body:has(#coverLab:not([hidden])) #hint{margin-top:0}
 <button id="flushArt">清空缓存</button></div>
 <div id="hint"></div>
 </main>
-<footer><span>ORBIT　/　BETA 0.7.9</span><span>离线模拟 · 无音频 · 不发送请求</span><a href="README.md">使用与验收记录 ↗</a></footer>
+<footer><span>ORBIT　/　BETA 0.7.10</span><span>离线模拟 · 无音频 · 不发送请求</span><a href="README.md">使用与验收记录 ↗</a></footer>
 <script>
 const $=id=>document.getElementById(id), screenEl=$('screen'), view=$('view'),nav=document.querySelector('nav')
 new ResizeObserver(()=>screenEl.style.transform='scale('+($('rim').clientWidth/384)+')').observe($('rim'))
@@ -513,7 +512,7 @@ function changeShelf(kind){
 function title(){return shelf==='mixes'?'播放列表':roaming&&shelf==='albums'?'漫游':shelf==='detail'?person.name:shelf==='artists'?'艺术家':'专辑列表'}
 // Cache only the four displayed sources. Names and wall colours stay live.
 const artCache=new Map(), revisions=covers.map(()=>0)
-const sources=a=>(a.records||[a]).slice(0,4)
+const sources=a=>a.custom?[a.custom]:(a.records||[a]).slice(0,4)
 const artKey=a=>'218/'+sources(a).map(r=>r.id+':'+revisions[r.id]).join('/')
 let warmFrame,lastBase,direction=1,returnTimer
 function sleeve(a){
@@ -589,7 +588,7 @@ const available=m=>m.rows.filter(r=>!r.missing)
 function refreshMix(m){
  const valid=available(m)
  m.records=[...new Set(valid.map(r=>r.a))]
- m.id=m.records[0]?.id??themes.length-1
+ m.id=m.custom?.id??m.records[0]?.id??themes.length-1
  m.artist=valid.length+' 首歌曲'
 }
 function seedMixes(){
@@ -608,7 +607,9 @@ function seedMixes(){
   if(index===2&&library.length>7)rows.splice(1,0,{a:library[7],t:1,missing:true})
   if(index===0&&$('scenario').value==='long'&&rows.length)
    rows.push(...Array.from({length:112},(_,i)=>({...rows[i%rows.length]})))
-  const m={name,file:name+'.m3u8',index,rows};refreshMix(m);return m
+  const m={name,file:name+'.m3u8',index,rows}
+  if(index===1&&location.hash!=='#covers')m.custom=library[3]
+  refreshMix(m);return m
  })
 }
 function configureMixes(){
@@ -649,7 +650,7 @@ function chooseMix(a,t){
  }
  if(mixes.length===1)return add(0)
  sheet('添加到播放列表',whole?a.name.split(' · ')[0]+' · '+tracks.length+' 首':song(a,t).title,
-  '<div id="choices">'+mixes.map(m=>'<button><i style="background:'+themes[m.id]+'"></i>'+m.name+'<span>'+available(m).length+'</span></button>').join('')+'</div>')
+  '<div id="choices">'+mixes.map(m=>'<button>'+m.name+'<span>'+available(m).length+'</span></button>').join('')+'</div>')
  ;[...$('choices').children].forEach((b,i)=>b.onclick=()=>add(i))
 }
 function removeEntry(i){
@@ -1131,7 +1132,7 @@ function renderList(offset){
   armText()
  }
  list.onscroll=()=>{foldRow();insetRows()}
- list.scrollTop=offset??(m?Math.max(0,rows.indexOf(entry)*54-lead):isCurrentAlbum(a)?track*54:88)
+ list.scrollTop=offset??(m&&listOrigin===0?m.savedScroll:null)??(m?Math.max(0,rows.indexOf(entry)*54-lead):isCurrentAlbum(a)?track*54:88)
  insetRows();paintList()
 }
 function sourceNumber(){
@@ -1289,7 +1290,7 @@ function prefs(){
  const offset=$('settingsList')?.scrollTop||0
  const online=$('network').value!=='off'
  view.innerHTML='<section id="prefs">'+(page===7?`
- <button id="close">‹　设置　·　0.7.9</button>
+ <button id="close">‹　设置　·　0.7.10</button>
  <section id="settingsList"><button id="wifi">Wi-Fi　${online?'已连接 · 断开':'连接已存网络'}</button>
  <div>${volMuted?'系统已静音':!volMax?'系统音量不可用':`<button id="less">−</button>音量 ${vol}/${volMax}<button id="more">+</button>`}</div>
  <button id="cache">封面缓存</button>
@@ -1328,6 +1329,7 @@ function prefs(){
 $('network').addEventListener('change',()=>{if(page===7)prefs()})
 function back(){if($('sheet'))return closeSheet();if(foldRow())return;if(page>=7)return show(page===7?returnPage:page-1);show(page===1?listOrigin:page===6?5:page===5?3:0)}
 function show(p,visible=false){
+ if(page===1&&listMix&&listOrigin===0&&$('detail'))listMix.savedScroll=$('detail').scrollTop
  cancelTour();cancelAnimationFrame(warmFrame);lastBase=null
  const lab=location.hash==='#covers'&&p===0&&['mixes','artists'].includes(shelf)&&count>0
  $('coverLab').hidden=!lab
@@ -1427,6 +1429,7 @@ function show(p,visible=false){
 }
 function reset(reopen=false){
  const keep=reopen===true
+ for(const m of mixes)delete m.savedScroll
  if(keep)saveBrowse()
  stopMixScroll()
  controlsOpen=false;readVolume();hideVolume()

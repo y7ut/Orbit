@@ -25,6 +25,8 @@ static Art *incoming = storage+3;
 // Keep small previews for recent covers when reversing direction.
 typedef struct {
   char path[48];
+  int failed;
+  Color bg;
   Color pixels[THUMB * THUMB], tile[TILE*TILE];
 } Preview;
 #define PREVIEW_COUNT 16
@@ -50,13 +52,15 @@ static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t wake = PTHREAD_COND_INITIALIZER;
 typedef struct {
   Track t;
+  MixCover custom;
   int square;
   char path[48];
 } Job;
 // Three visible sleeves plus one adjacent four-way collage.
 #define ART_JOBS 16
 static Job jobs[ART_JOBS];
-static int wanted[ART_JOBS], nwanted;
+static char wanted[ART_JOBS][48];
+static int nwanted;
 static int accept_loading, accept_completed, cache_changed;
 static int njobs, running, ending, done, clear, resize;
 static char loading[48];
@@ -186,6 +190,17 @@ static void obtain(Job *j) {
   strcpy(file, j->path);
   memcpy(file,"art41",5);
   strcpy(incoming->path, j->path);
+  decoding->failed = 0;
+  if (j->custom.key[0]) {
+    if (mix_artwork(&j->custom, a->pixels, silent ? "Playlists" : "/tmp/sdcard/Playlists"))
+      palette(a);
+    else {
+      decoding->failed = 1;
+      *a = fallback.image;
+    }
+    decoding->bg = a->bg;
+    return;
+  }
   for (int i = 0; i < num; i++)
     if (!strcmp(file, entries[i].path)) {
       FILE *f = fopen(file, "rb");
@@ -412,23 +427,38 @@ static Preview *preview_for(int id) {
     }
   return NULL;
 }
-static void request_image(int id, int square) {
+static void enqueue_image(int id, int square, const MixCover *custom) {
   if (!running || cache_busy || nwanted == ART_JOBS) return;
-  const char *path = lib.albums[id].art;
+  const char *path = custom ? custom->key : lib.albums[id].art;
   for (int i = 0; i < nwanted; i++)
-    if (!strcmp(path,lib.albums[wanted[i]].art)) return;
-  wanted[nwanted++] = id;
+    if (!strcmp(path,wanted[i])) return;
+  strcpy(wanted[nwanted++], path);
   pthread_mutex_lock(&lock);
   if (done && !strcmp(path,completed->path)) accept_completed = 1;
   else if (!strcmp(path,loading)) accept_loading = 1;
   else {
     Job *j = jobs + njobs++;
     j->square = square;
-    j->t = lib.tracks[lib.albums[id].first];
+    if (custom) j->custom = *custom;
+    else {
+      j->custom.key[0] = 0;
+      j->t = lib.tracks[lib.albums[id].first];
+    }
     strcpy(j->path,path);
     pthread_cond_signal(&wake);
   }
   pthread_mutex_unlock(&lock);
+}
+static void request_image(int id, int square) { enqueue_image(id, square, NULL); }
+static Preview *custom_preview(const MixCover *c) {
+  if (!c->key[0]) return NULL;
+  for (int i = 0; i < PREVIEW_COUNT; i++)
+    if (!strcmp(previews[i]->path, c->key)) {
+      preview_age[i] = ++preview_tick;
+      return previews[i]->failed ? NULL : previews[i];
+    }
+  enqueue_image(-1, 0, c);
+  return NULL;
 }
 static void request_art(int id) { request_image(id,0); }
 void prime_square(int id) {

@@ -3,6 +3,10 @@
 Library lib;
 atomic_int elapsed;
 int silent=1;
+int mix_artwork(const MixCover *c, uint32_t *out, const char *dir) {
+  (void)c; (void)out; (void)dir;
+  return 0;
+}
 int artwork(Track *track, uint32_t *out) {
   (void)track; (void)out;
   return 0;
